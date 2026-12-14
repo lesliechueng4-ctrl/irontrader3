@@ -162,9 +162,11 @@ def test_stock_uses_announcement_name_for_news_and_survives_one_source_failing()
     assert "columns" not in data["events"][0]  # 只返回公开字段
 
 
-def test_stock_raises_when_all_sources_fail():
-    with pytest.raises(RuntimeError):
-        _service(FakeFetcher(fail_ann=True, fail_news=True)).stock("600001", "测试股份")
+def test_stock_degrades_when_all_sources_fail():
+    data = _service(FakeFetcher(fail_ann=True, fail_news=True)).stock("600001", "测试股份")
+    assert data["degraded"] is True and data["score"] == 0 and data["events"] == []
+    assert data["sources"]["announcement"]["ok"] is False and data["sources"]["news"]["ok"] is False
+    assert "暂时都取不到" in data["summary"]
 
 
 def test_radar_groups_same_company_event_and_sorts_major_first():
@@ -206,7 +208,9 @@ def test_routes_use_envelope_and_report_unavailable():
 
         client = _client(_service(FakeFetcher(fail_ann=True, fail_news=True)))
         resp = client.get("/api/news/600009?name=x")
-        assert resp.status_code == 503 and resp.get_json()["error_code"] == "NEWS_UNAVAILABLE"
+        body = resp.get_json()
+        assert resp.status_code == 200 and body["success"] is True and body["data"]["degraded"] is True
+        assert body["data"]["events"] == []
     finally:
         news_routes.set_service(None)
 

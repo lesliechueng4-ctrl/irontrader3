@@ -34,8 +34,9 @@ class DataFetcher:
         # 数据源故障防护：失败冷却（负缓存）+ 同键请求去重（防击穿）
         self._fail_until: Dict[str, float] = {}
         self._pool_lock = threading.Lock()
-        # 最近一次涨停池数据的元信息（as_of/stale），供上层展示数据新鲜度
+        # 最近一次涨停池 / 板块资金的元信息（as_of/stale/source），供上层展示数据新鲜度
         self.limit_up_pool_meta: Dict[str, object] = {}
+        self.sector_money_flow_meta: Dict[str, object] = {}
         # 批量扫描期间复用同一份实时行情快照，避免短 TTL 在长任务中反复失效
         self._stock_realtime_snapshot: Dict[str, Dict] = {}
         self._stock_realtime_snapshot_expires_at = 0.0
@@ -487,6 +488,59 @@ class DataFetcher:
             return self._fetch_limit_up_pool(cache_key)
 
     def _fetch_limit_up_pool(self, cache_key: str) -> List[Dict]:
+        try:
+            today_date = datetime.now().strftime('%Y%m%d')
+            logger.info(f"Fetching limit-up pool for {today_date}...")
+            df = ak.stock_zt_pool_em(date=today_date)
+            logger.info(f"Fetched {0 if df is None else len(df)} raw limit-up rows")
+            result = self._rows_from_limit_up_frame(df)
+            logger.info(f"Parsed {len(result)} limit-up stocks")
+            if result:
+                self._set_cache(cache_key, result)
+                self._write_zt_snapshot(result)
+                self._fail_until.pop(cache_key, None)
+                self.limit_up_pool_meta = {
+                    'as_of': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    'stale': False, 'source': 'live', 'market_status': 'live', 'notice': '',
+                }
+                return result
+
+            # 休市或数据源暂时给空表：用最近一个有数据的交易日，不要当成请求失败。
+            logger.info(f"涨停池 {today_date} 为 0 行，改用最近一个交易日")
+            rows, as_of, source = self._previous_limit_up_pool(today_date)
+            return self._finish_limit_up_fallback(cache_key, rows, as_of, source, "当日涨停池为空")
+        except Exception as e:
+            logger.warning(f"Failed to fetch limit-up pool: {e}")
+            logger.debug("limit-up pool fetch traceback", exc_info=True)
+            self._fail_until[cache_key] = time.time() + self.FAIL_COOLDOWN
+            return self._limit_up_pool_fallback(cache_key, str(e))
+
+    def _previous_limit_up_pool(self, today: str) -> Tuple[List[Dict], str, str]:
+        """今天没有涨停池时，取最近一个有数据的交易日（快照优先，再回看接口）。"""
+        snap = self._latest_nonempty_snapshot(before=today)
+        if snap and snap.get('rows'):
+            as_of = str(snap.get('as_of') or snap.get('date') or '')
+            return list(snap['rows']), as_of, 'snapshot'
+        try:
+            base = datetime.strptime(today, '%Y%m%d')
+        except ValueError:
+            return [], '', 'none'
+        for offset in range(1, 7):
+            day = (base - timedelta(days=offset)).strftime('%Y%m%d')
+            try:
+                df = ak.stock_zt_pool_em(date=day)
+            except Exception as exc:
+                logger.info(f"回看涨停池 {day} 失败: {exc}")
+                break
+            rows = self._rows_from_limit_up_frame(df)
+            if rows:
+                return rows, day, 'previous_session'
+        return [], '', 'none'
+
+    def _rows_from_limit_up_frame(self, df) -> List[Dict]:
+        """把 ak.stock_zt_pool_em 的表解析成涨停池行。空表返回 []。"""
+        if df is None or getattr(df, 'empty', True):
+            return []
         columns = {
             'code': '\u4ee3\u7801',
             'name': '\u540d\u79f0',
@@ -512,74 +566,99 @@ class DataFetcher:
                     return value
             return default
 
-        try:
-            today_date = datetime.now().strftime('%Y%m%d')
-            logger.info(f"Fetching limit-up pool for {today_date}...")
-            df = ak.stock_zt_pool_em(date=today_date)
-            logger.info(f"Fetched {len(df)} raw limit-up rows")
-
-            result = []
-            for idx, row in df.iterrows():
-                try:
-                    stock_code = self._normalize_code(pick_value(row, columns['code'], default=''))
-                    if not stock_code:
-                        continue
-
-                    board_type = self._get_board_type(stock_code)
-                    result.append({
-                        'code': stock_code,
-                        'name': str(pick_value(row, columns['name'], default='unknown')),
-                        'price': float(pick_value(row, columns['price'], default=0) or 0),
-                        'change_pct': float(pick_value(row, columns['change_pct'], default=0) or 0),
-                        'seal_amount': float(pick_value(row, columns['seal_amount'], columns['seal_amount_alt'], default=0) or 0),
-                        'first_limit_time': self._normalize_limit_time(
-                            pick_value(row, columns['first_limit_time'], columns['first_limit_time_alt'], default='')
-                        ),
-                        'limit_count': int(pick_value(row, columns['limit_count'], columns['limit_count_alt'], default=1) or 1),
-                        'turnover_rate': float(pick_value(row, columns['turnover_rate'], default=0) or 0),
-                        'sector': str(pick_value(row, columns['sector'], columns['sector_alt'], default='other')),
-                        'board_type': board_type,
-                        'limit_up_threshold': self._get_limit_up_threshold(stock_code),
-                        'break_count': int(pick_value(row, columns['break_count'], default=0) or 0),
-                        'last_limit_time': self._normalize_limit_time(
-                            pick_value(row, columns['last_limit_time'], default='')
-                        ),
-                    })
-                except Exception as e:
-                    logger.warning(f"Failed to parse limit-up row {idx + 1}: {e}")
+        result = []
+        for idx, row in df.iterrows():
+            try:
+                stock_code = self._normalize_code(pick_value(row, columns['code'], default=''))
+                if not stock_code:
                     continue
+                board_type = self._get_board_type(stock_code)
+                result.append({
+                    'code': stock_code,
+                    'name': str(pick_value(row, columns['name'], default='unknown')),
+                    'price': float(pick_value(row, columns['price'], default=0) or 0),
+                    'change_pct': float(pick_value(row, columns['change_pct'], default=0) or 0),
+                    'seal_amount': float(pick_value(row, columns['seal_amount'], columns['seal_amount_alt'], default=0) or 0),
+                    'first_limit_time': self._normalize_limit_time(
+                        pick_value(row, columns['first_limit_time'], columns['first_limit_time_alt'], default='')
+                    ),
+                    'limit_count': int(pick_value(row, columns['limit_count'], columns['limit_count_alt'], default=1) or 1),
+                    'turnover_rate': float(pick_value(row, columns['turnover_rate'], default=0) or 0),
+                    'sector': str(pick_value(row, columns['sector'], columns['sector_alt'], default='other')),
+                    'board_type': board_type,
+                    'limit_up_threshold': self._get_limit_up_threshold(stock_code),
+                    'break_count': int(pick_value(row, columns['break_count'], default=0) or 0),
+                    'last_limit_time': self._normalize_limit_time(
+                        pick_value(row, columns['last_limit_time'], default='')
+                    ),
+                })
+            except Exception as exc:
+                logger.warning(f"Failed to parse limit-up row {idx + 1}: {exc}")
+        return result
 
-            logger.info(f"Parsed {len(result)} limit-up stocks")
-            self._set_cache(cache_key, result)
-            self._write_zt_snapshot(result)
-            self._fail_until.pop(cache_key, None)
-            self.limit_up_pool_meta = {
-                'as_of': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                'stale': False, 'source': 'live',
-            }
-            return result
-        except Exception as e:
-            logger.warning(f"Failed to fetch limit-up pool: {e}")
-            logger.debug("limit-up pool fetch traceback", exc_info=True)
-            self._fail_until[cache_key] = time.time() + self.FAIL_COOLDOWN
-            return self._limit_up_pool_fallback(cache_key, str(e))
+    def _market_closed_today(self) -> bool:
+        try:
+            from market_clock import _default_trading_day
+            return not _default_trading_day(datetime.now().date())
+        except Exception:
+            return datetime.now().weekday() >= 5
+
+    def _limit_up_notice(self, rows: List[Dict], as_of: str) -> str:
+        day = (as_of or '')[:10]
+        shown = day or '最近一个交易日'
+        if rows:
+            if self._market_closed_today():
+                return f"休市，展示 {shown} 的涨停池"
+            return f"暂无今日涨停，展示 {shown} 的涨停池"
+        return "休市 / 暂无涨停"
+
+    def _finish_limit_up_fallback(self, cache_key: str, rows: List[Dict], as_of: str,
+                                  source: str, reason: str) -> List[Dict]:
+        notice = self._limit_up_notice(rows, as_of)
+        status = 'closed' if self._market_closed_today() else ('stale' if rows else 'empty')
+        self.limit_up_pool_meta = {
+            'as_of': as_of or '',
+            'stale': True,
+            'source': source if rows else 'none',
+            'market_status': status,
+            'notice': notice,
+        }
+        if rows:
+            self._set_cache(cache_key, rows)
+            logger.info(f"涨停池降级：使用 {as_of or source}（{len(rows)} 只，原因: {reason}）")
+            return rows
+        logger.info(f"涨停池为空：{notice}（原因: {reason}）")
+        return []
+
+    def _latest_nonempty_snapshot(self, before: Optional[str] = None) -> Optional[Dict]:
+        """最近一份有行的涨停池快照。before 为 YYYYMMDD 时不含这一天及之后。"""
+        try:
+            snap_dir = Path(self.cache_manager.cache_dir)
+            files = sorted(snap_dir.glob('zt_pool_*.json'))
+            for path in reversed(files):
+                day = path.stem.rsplit('_', 1)[-1]
+                if before and day >= before:
+                    continue
+                payload = json.loads(path.read_text(encoding='utf-8'))
+                if payload.get('rows'):
+                    return payload
+        except Exception as exc:
+            logger.debug(f"读涨停池快照失败: {exc}")
+        return None
 
     def _limit_up_pool_fallback(self, cache_key: str, reason: str = "") -> List[Dict]:
-        """数据源不可用时的降级链：过期缓存 → 当日/最近快照 → 空列表。"""
+        """数据源不可用时的降级链：过期缓存 → 最近非空快照 → 空列表。"""
         stale = self.cache_manager.get_stale(cache_key)
         if stale:
             data, age = stale
-            as_of = datetime.fromtimestamp(time.time() - age).strftime('%Y-%m-%d %H:%M:%S')
-            self.limit_up_pool_meta = {'as_of': as_of, 'stale': True, 'source': 'cache'}
-            logger.info(f"涨停池降级：使用 {age / 60:.0f} 分钟前的缓存（{len(data)} 只，原因: {reason}）")
-            return data
-        snap = self.load_zt_snapshot()
+            if data:
+                as_of = datetime.fromtimestamp(time.time() - age).strftime('%Y-%m-%d %H:%M:%S')
+                return self._finish_limit_up_fallback(cache_key, list(data), as_of, 'cache', reason)
+        snap = self._latest_nonempty_snapshot()
         if snap and snap.get('rows'):
-            self.limit_up_pool_meta = {'as_of': snap.get('as_of', ''), 'stale': True, 'source': 'snapshot'}
-            logger.info(f"涨停池降级：使用快照 {snap.get('as_of', '')}（{len(snap['rows'])} 只）")
-            return snap['rows']
-        self.limit_up_pool_meta = {'as_of': '', 'stale': True, 'source': 'none'}
-        return []
+            as_of = str(snap.get('as_of') or snap.get('date') or '')
+            return self._finish_limit_up_fallback(cache_key, list(snap['rows']), as_of, 'snapshot', reason)
+        return self._finish_limit_up_fallback(cache_key, [], '', 'none', reason)
 
     # ---- 涨停池日快照：断网降级 + 跨日对比（昨炸今封/首封提前）的数据基础 ----
 
@@ -830,12 +909,21 @@ class DataFetcher:
             return None
 
     def get_sector_money_flow_map(self, force_refresh: bool = False) -> Dict[str, Dict]:
-        """Fetch sector capital-flow ranking and normalize it by sector name."""
+        """Fetch sector capital-flow ranking and normalize it by sector name.
+
+        东方财富断开时改用同花顺；两个源都没有时用最近一次成功缓存，并在
+        sector_money_flow_meta 里标 stale/cached。不会把连接错误抛给页面。
+        """
         cache_key = "sector_money_flow"
         if not force_refresh:
             cached = self._get_cache(cache_key)
             if cached:
+                self.sector_money_flow_meta = {
+                    'stale': False, 'cached': True, 'source': self._flow_map_source(cached),
+                }
                 return cached
+            if time.time() < self._fail_until.get(cache_key, 0.0):
+                return self._sector_money_flow_fallback(cache_key, "冷却期内")
 
         loaders = [
             (
@@ -854,10 +942,41 @@ class DataFetcher:
                 normalized = self._normalize_sector_money_flow_frame(df, source_name)
                 if normalized:
                     self._set_cache(cache_key, normalized)
+                    self._fail_until.pop(cache_key, None)
+                    self.sector_money_flow_meta = {
+                        'stale': False, 'cached': False, 'source': source_name,
+                    }
                     return normalized
+                logger.info(f"板块资金流 {source_name} 没有可用数据，尝试下一个源")
             except Exception as e:
                 logger.warning(f"获取板块资金流失败 {source_name}: {e}")
 
+        self._fail_until[cache_key] = time.time() + self.FAIL_COOLDOWN
+        return self._sector_money_flow_fallback(cache_key, "数据源不可用")
+
+    @staticmethod
+    def _flow_map_source(flow_map: Dict[str, Dict]) -> str:
+        for item in (flow_map or {}).values():
+            if isinstance(item, dict) and item.get('source'):
+                return str(item['source'])
+        return 'cache'
+
+    def _sector_money_flow_fallback(self, cache_key: str, reason: str) -> Dict[str, Dict]:
+        stale = self.cache_manager.get_stale(cache_key)
+        if stale:
+            data, age = stale
+            if data:
+                as_of = datetime.fromtimestamp(time.time() - age).strftime('%Y-%m-%d %H:%M:%S')
+                self.sector_money_flow_meta = {
+                    'stale': True, 'cached': True, 'source': 'cache',
+                    'as_of': as_of, 'age_sec': int(age),
+                }
+                logger.info(f"板块资金降级：使用 {age / 60:.0f} 分钟前的缓存（{len(data)} 个板块，原因: {reason}）")
+                return data
+        self.sector_money_flow_meta = {
+            'stale': True, 'cached': False, 'source': 'none', 'as_of': '',
+        }
+        logger.info(f"板块资金没有可用缓存（原因: {reason}）")
         return {}
 
     def _normalize_sector_money_flow_frame(self, df: pd.DataFrame, source_name: str) -> Dict[str, Dict]:

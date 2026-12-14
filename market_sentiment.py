@@ -61,6 +61,7 @@ class MarketSentimentAnalyzer:
 
         # 获取全A涨跌统计
         breadth = self._get_market_breadth()
+        breadth_meta = getattr(self, 'breadth_meta', None) or {}
         breadth_available = breadth is not None
         up_count, down_count, total_count = breadth if breadth else (None, None, None)
         # 取不到时不再按涨停数"估算"一个数冒充真实数据：返回 None，界面显示"暂无"
@@ -87,6 +88,10 @@ class MarketSentimentAnalyzer:
             'limit_down_count': limit_down_count,
             'up_down_ratio': round(up_down_ratio, 4) if up_down_ratio is not None else None,
             'breadth_available': breadth_available,
+            'breadth_stale': bool(breadth_meta.get('stale')),
+            'breadth_cached': bool(breadth_meta.get('cached')),
+            'breadth_source': breadth_meta.get('source') or ('none' if not breadth_available else ''),
+            'breadth_as_of': breadth_meta.get('as_of') or '',
             'up_count': up_count,
             'down_count': down_count,
             'max_consecutive': max_consecutive,
@@ -144,17 +149,81 @@ class MarketSentimentAnalyzer:
 
     def _get_market_breadth(self) -> Optional[Tuple[int, int, int]]:
         """
-        全A涨跌家数 (up, down, total)；两个数据源都取不到时返回 None（不估算）。
-        先试东方财富（一次请求，快），失败再用新浪全市场分页行情（扫描器也在用，走代理更稳）。
+        全A涨跌家数 (up, down, total)；两个数据源都取不到时用最近一次成功缓存。
+        先试东方财富（一次请求，快），失败再用新浪全市场分页行情。
+        仍然没有时返回缓存（breadth_meta.stale=True），都没有才返回 None（不估算）。
         """
         now = time.time()
         with _BREADTH_LOCK:
-            if _BREADTH_CACHE['value'] is not None and now - float(_BREADTH_CACHE['at']) < _BREADTH_TTL:
-                return _BREADTH_CACHE['value']  # type: ignore[return-value]
-            value = self._breadth_from_eastmoney() or self._breadth_from_sina()
+            cached = _BREADTH_CACHE.get('value')
+            if cached is not None and now - float(_BREADTH_CACHE.get('at') or 0) < _BREADTH_TTL:
+                self.breadth_meta = {
+                    'source': _BREADTH_CACHE.get('source') or 'cache',
+                    'stale': bool(_BREADTH_CACHE.get('stale')),
+                    'cached': True,
+                    'as_of': _BREADTH_CACHE.get('as_of') or '',
+                }
+                return cached  # type: ignore[return-value]
+            try:
+                value = self._breadth_from_eastmoney()
+            except Exception as exc:
+                logger.info(f"东方财富全A涨跌统计失败，改用新浪: {exc}")
+                value = None
+            source = 'eastmoney'
+            if not value:
+                try:
+                    value = self._breadth_from_sina()
+                except Exception as exc:
+                    logger.warning(f"新浪全A涨跌统计失败: {exc}")
+                    value = None
+                source = 'sina'
             if value is not None:
-                _BREADTH_CACHE.update(at=now, value=value)
-            return value
+                as_of = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                _BREADTH_CACHE.update(at=now, value=value, source=source, stale=False, as_of=as_of)
+                self._remember_breadth(value, source, as_of)
+                self.breadth_meta = {'source': source, 'stale': False, 'cached': False, 'as_of': as_of}
+                return value
+            remembered = self._remembered_breadth()
+            if remembered:
+                triple = (int(remembered['up']), int(remembered['down']), int(remembered['total']))
+                as_of = str(remembered.get('as_of') or '')
+                _BREADTH_CACHE.update(at=now, value=triple, source='cache', stale=True, as_of=as_of)
+                self.breadth_meta = {'source': 'cache', 'stale': True, 'cached': True, 'as_of': as_of}
+                logger.info(f"涨跌家数降级：使用缓存 {as_of or '未知时间'}")
+                return triple
+            self.breadth_meta = {'source': 'none', 'stale': True, 'cached': False, 'as_of': ''}
+            return None
+
+    def _remember_breadth(self, value: Tuple[int, int, int], source: str, as_of: str) -> None:
+        fetcher = getattr(self, 'fetcher', None)
+        setter = getattr(fetcher, '_set_cache', None)
+        if not callable(setter):
+            return
+        try:
+            setter('market_breadth', {
+                'up': int(value[0]), 'down': int(value[1]), 'total': int(value[2]),
+                'source': source, 'as_of': as_of,
+            })
+        except Exception as exc:
+            logger.debug(f"写入涨跌家数缓存失败: {exc}")
+
+    def _remembered_breadth(self) -> Optional[dict]:
+        fetcher = getattr(self, 'fetcher', None)
+        cache = getattr(fetcher, 'cache_manager', None)
+        getter = getattr(cache, 'get_stale', None)
+        if not callable(getter):
+            return None
+        try:
+            stale = getter('market_breadth')
+        except Exception as exc:
+            logger.debug(f"读取涨跌家数缓存失败: {exc}")
+            return None
+        if not stale:
+            return None
+        data, _age = stale
+        if not isinstance(data, dict) or data.get('total') in (None, 0):
+            return None
+        return data
 
     def _breadth_from_eastmoney(self) -> Optional[Tuple[int, int, int]]:
         try:

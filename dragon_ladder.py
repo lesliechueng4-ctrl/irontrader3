@@ -406,6 +406,8 @@ class DragonLadder:
             "as_of": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "data_as_of": meta.get("as_of", ""),
             "data_stale": bool(meta.get("stale", False)),
+            "notice": meta.get("notice") or "",
+            "market_status": meta.get("market_status") or "",
             "cached": False,
             "spirit": {
                 "limit_up_total": total,

@@ -126,7 +126,10 @@ export default function LadderPanel({ onOpenStock }: Props) {
           </div>
         ))}
       </div>
-      {(data.sectors ?? []).length === 0 && <div className="muted">暂无涨停数据</div>}
+      {data.notice && (data.sectors ?? []).length > 0 && (
+        <Alert className="ladder-alert" type="info" showIcon message={data.notice} />
+      )}
+      {(data.sectors ?? []).length === 0 && <div className="muted">{data.notice || '休市 / 暂无涨停'}</div>}
 
       <div className="ladder-legend">
         <span>

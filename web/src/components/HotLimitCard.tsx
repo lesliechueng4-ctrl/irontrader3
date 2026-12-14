@@ -19,7 +19,11 @@ export default function HotLimitCard({ onOpenStock }: Props) {
     >
       {hot.isLoading && <Skeleton active />}
       {hot.isError && <Empty description={`加载失败：${(hot.error as Error)?.message ?? ''}`} />}
-      {hot.data && (
+      {hot.data?.notice && hot.data.stocks.length > 0 ? <div className="muted small">{hot.data.notice}</div> : null}
+      {hot.data && hot.data.stocks.length === 0 && !hot.isLoading && !hot.isError && (
+        <Empty description={hot.data.notice || '休市 / 暂无涨停'} />
+      )}
+      {hot.data && hot.data.stocks.length > 0 && (
         <Table<HotLimitStock>
           size="small"
           rowKey="code"

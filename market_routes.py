@@ -454,8 +454,16 @@ def hot_zt_stocks():
     df_inst = data_fetcher
     df = df_inst.get_limit_up_pool(force_refresh=refresh)
 
+    pool_meta = dict(getattr(df_inst, 'limit_up_pool_meta', {}) or {})
     if df is None or len(df) == 0:
-        return jsonify({'success': False, 'error': 'No limit-up stocks found'})
+        notice = pool_meta.get('notice') or '休市 / 暂无涨停'
+        return ok([], meta={
+            'count': 0,
+            'as_of': pool_meta.get('as_of', ''),
+            'stale': True,
+            'status': pool_meta.get('market_status') or 'empty',
+            'notice': notice,
+        })
 
     if isinstance(df, list):
         stocks_list = list(df)
@@ -476,11 +484,12 @@ def hot_zt_stocks():
             'sector': row.get('sector', '')
         })
 
-    pool_meta = dict(getattr(df_inst, 'limit_up_pool_meta', {}) or {})
     meta = {
         'count': len(stocks),
         'as_of': pool_meta.get('as_of', ''),
         'stale': bool(pool_meta.get('stale')),
+        'status': pool_meta.get('market_status') or '',
+        'notice': pool_meta.get('notice') or '',
     }
     return ok(stocks, meta=meta)
 
@@ -491,8 +500,15 @@ def hot_sectors():
     df_inst = data_fetcher
     df = df_inst.get_limit_up_pool()
 
+    pool_meta = dict(getattr(df_inst, 'limit_up_pool_meta', {}) or {})
     if df is None or len(df) == 0:
-        return jsonify({'success': False, 'error': 'No limit-up stocks found'})
+        notice = pool_meta.get('notice') or '休市 / 暂无涨停'
+        return ok([], meta={
+            'count': 0,
+            'as_of': pool_meta.get('as_of', ''),
+            'stale': True,
+            'notice': notice,
+        })
 
     if isinstance(df, list):
         stocks_list = df
@@ -526,7 +542,8 @@ _ZT_POOL_KEY = 'zt-pool'
 # 只缓存成功的响应；并发请求共享同一次构建（含强制刷新与异常）
 _ZT_POOL = SingleFlightCache(
     _ZT_POOL_CACHE_TTL,
-    should_cache=lambda key, payload: bool(payload.get('success')),
+    # 空池不缓存：休市降级结果要能在数据源恢复后马上换掉
+    should_cache=lambda key, payload: bool(payload.get('success')) and bool(payload.get('data')),
 )
 
 
@@ -544,8 +561,20 @@ def _build_zt_pool_payload(refresh=False):
 
     df = df_inst.get_limit_up_pool(force_refresh=refresh)
 
+    pool_meta = dict(getattr(df_inst, 'limit_up_pool_meta', {}) or {})
     if df is None or len(df) == 0:
-        return {'success': False, 'error': 'No limit-up stocks found'}
+        notice = pool_meta.get('notice') or '休市 / 暂无涨停'
+        return {
+            'success': True,
+            'data': [],
+            'count': 0,
+            'meta': {
+                'as_of': pool_meta.get('as_of', ''),
+                'stale': True,
+                'notice': notice,
+                'status': pool_meta.get('market_status') or 'empty',
+            },
+        }
 
     if isinstance(df, list):
         stocks_list = df
@@ -627,6 +656,7 @@ def zt_pool():
     if not payload.get('success'):
         return jsonify(payload)
     meta = {'count': payload.get('count', 0), 'cached': cache_hit}
+    meta.update(payload.get('meta') or {})
     return ok(payload.get('data'), meta=meta)
 
 

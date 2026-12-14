@@ -84,7 +84,12 @@ export function useHotLimit() {
     queryKey: ['hotzt'],
     queryFn: async () => {
       const { data, meta } = await getWithMeta<HotLimitStock[]>('/api/hotzt');
-      return { stocks: data ?? [], asOf: meta.as_of, stale: meta.stale === true };
+      return {
+        stocks: data ?? [],
+        asOf: meta.as_of,
+        stale: meta.stale === true,
+        notice: typeof meta.notice === 'string' ? meta.notice : '',
+      };
     },
     refetchInterval: () => pollInterval(DASH),
   });

@@ -168,6 +168,8 @@ export interface DragonLadder {
   data_as_of?: string;
   as_of?: string;
   data_stale?: boolean;
+  /** 休市或今日涨停池为空时的说明，例如「休市，展示 2026-12-11 的涨停池」 */
+  notice?: string;
 }
 
 // ---- 涨停关注 ----

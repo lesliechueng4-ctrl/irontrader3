@@ -86,18 +86,58 @@ def lowbuy_batch():
 _SHARED = SwrCache(fresh_ttl=60, stale_ttl=900)
 
 
+def _degraded_sentiment(reason: str) -> dict:
+    """数据源断开时仍给作战大屏一个可渲染的情绪结果，不把连接错误原样抛出去。"""
+    return {
+        'phase': '未知',
+        'score': 30,
+        'degraded': True,
+        'details': {
+            'breadth_available': False,
+            'breadth_stale': False,
+            'breadth_cached': False,
+            'breadth_source': 'none',
+            'breadth_as_of': '',
+            'up_down_ratio': None,
+            'up_count': None,
+            'down_count': None,
+            'data_available': False,
+            'limit_up_count': 0,
+            'limit_down_count': 0,
+            'note': reason,
+        },
+    }
+
+
 @lowbuy_bp.route('/api/lowbuy/sentiment')
 def lowbuy_sentiment():
     """当前市场情绪周期"""
-    result = _SHARED.get('sentiment', lambda: _get_low_buy_engine().sentiment_analyzer.analyze())[0]
+    def build():
+        try:
+            return _get_low_buy_engine().sentiment_analyzer.analyze()
+        except Exception as exc:
+            logger.warning(f"市场情绪计算失败，返回降级结果: {exc}")
+            return _degraded_sentiment('涨跌家数暂时不可用')
+
+    result = _SHARED.get('sentiment', build)[0]
     return jsonify({'success': True, 'data': result})
 
 
 @lowbuy_bp.route('/api/lowbuy/sectors')
 def lowbuy_sectors():
     """所有板块资金流向"""
-    results = _SHARED.get('sectors', lambda: _get_low_buy_engine().sector_scorer.score_all_sectors())[0]
-    return jsonify({'success': True, 'data': results, 'count': len(results)})
+    engine = _get_low_buy_engine()
+
+    def build():
+        try:
+            return engine.sector_scorer.score_all_sectors()
+        except Exception as exc:
+            logger.warning(f"板块资金计算失败，返回空列表: {exc}")
+            return []
+
+    results = _SHARED.get('sectors', build)[0]
+    meta = dict(getattr(engine.fetcher, 'sector_money_flow_meta', {}) or {})
+    return jsonify({'success': True, 'data': results, 'count': len(results), 'meta': meta})
 
 
 @lowbuy_bp.route('/api/lowbuy/data-source-health')

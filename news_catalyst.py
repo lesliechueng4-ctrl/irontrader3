@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import math
 import re
@@ -328,8 +329,48 @@ def _summary(score, label, alerts, review, drivers) -> str:
 _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36"}
 EM_ANN_URL = "https://np-anotice-stock.eastmoney.com/api/security/ann"
 EM_NEWS_URL = "https://search-api-web.eastmoney.com/search/jsonp"
+# 东财资讯搜索被风控时会返回一份与股票无关的默认 JSONP（例如 passportWeb）。
+# 新浪个股资讯页是已经在用的备用行情源，结构和东财无关。
+SINA_NEWS_URL = "https://vip.stock.finance.sina.com.cn/corp/go.php/vCB_AllNewsStock/symbol/{symbol}.phtml"
 CNINFO_SEARCH_URL = "https://www.cninfo.com.cn/new/information/topSearch/query"
 CNINFO_ANN_URL = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
+_SINA_NEWS_RE = re.compile(
+    r"(\d{4}-\d{2}-\d{2})(?:&nbsp;|\s)+(\d{2}:\d{2})(?:&nbsp;|\s)*"
+    r"<a[^>]+href='([^']+)'[^>]*>([^<]+)</a>",
+    re.I,
+)
+
+
+def _sina_symbol(code: str) -> str:
+    if code.startswith(("6", "9")):
+        return f"sh{code}"
+    if code.startswith(("4", "8")):
+        return f"bj{code}"
+    return f"sz{code}"
+
+
+def _news_is_about(title: str, name: str, published: Optional[datetime], since: date) -> bool:
+    """只收主角是这只股票的稿件：名称出现在标题开头附近，且在回看窗口内。"""
+    pos = title.find(name) if name else -1
+    if pos < 0 or pos > NEWS_NAME_MAX_POS:
+        return False
+    return bool(published) and published.date() >= since
+
+
+def _news_event(code, name, title, item_id, media, published: datetime, url) -> Dict[str, Any]:
+    return {
+        "id": item_id,
+        "source": "news",
+        "code": code,
+        "name": name,
+        "title": title,
+        "columns": [],
+        "media": media or "",
+        "published_at": published.strftime("%Y-%m-%d %H:%M"),
+        "effective_date": reaction_date(published),
+        "url": url,
+        **classify(title),
+    }
 
 
 def _parse_dt(value: Any) -> Optional[datetime]:
@@ -493,6 +534,14 @@ class NewsFetcher:
 
     # ---- 新闻 ----
     def news(self, code: str, name: str, since: date) -> List[Dict[str, Any]]:
+        """东财资讯搜索优先；返回非预期内容或请求失败时改用新浪个股资讯。"""
+        try:
+            return self._em_news(code, name, since)
+        except Exception as exc:
+            logger.info(f"[news] 东财资讯失败 {code}，改用新浪：{exc}")
+            return self._sina_news(code, name, since)
+
+    def _em_news(self, code: str, name: str, since: date) -> List[Dict[str, Any]]:
         param = {
             "uid": "", "keyword": code, "type": ["cmsArticleWebOld"], "client": "web",
             "clientType": "web", "clientVersion": "curr",
@@ -503,9 +552,15 @@ class NewsFetcher:
             "cb": "cb", "param": json.dumps(param, ensure_ascii=False, separators=(",", ":")),
         })
         if not res.ok:
-            raise RuntimeError(res.error)
-        text = res.response.text
-        body = json.loads(text[text.index("(") + 1: text.rindex(")")])
+            raise RuntimeError(res.error or "资讯接口请求失败")
+        text = res.response.text or ""
+        start, end = text.find("("), text.rfind(")")
+        if start < 0 or end <= start:
+            raise RuntimeError("资讯接口返回了非预期内容")
+        try:
+            body = json.loads(text[start + 1:end])
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("资讯接口返回了非预期内容") from exc
         result = body.get("result") or {}
         if "cmsArticleWebOld" not in result:  # 被风控时会返回一份与请求无关的默认结果
             raise RuntimeError("资讯接口返回了非预期内容")
@@ -513,27 +568,37 @@ class NewsFetcher:
         out = []
         for it in items:
             title = re.sub(r"<[^>]+>", "", it.get("title") or "")
-            # 只收"主角是这只股票"的稿件：名称出现在标题开头附近。
-            # 否则"遭宁德时代等股东减持，湖南裕能……"这种会被错记到宁德时代头上。
-            pos = title.find(name) if name else -1
-            if pos < 0 or pos > NEWS_NAME_MAX_POS:
-                continue
             published = _parse_dt(it.get("date"))
-            if not published or published.date() < since:
+            if not _news_is_about(title, name, published, since):
                 continue
-            out.append({
-                "id": it.get("code"),
-                "source": "news",
-                "code": code,
-                "name": name,
-                "title": title,
-                "columns": [],
-                "media": it.get("mediaName") or "",
-                "published_at": published.strftime("%Y-%m-%d %H:%M"),
-                "effective_date": reaction_date(published),
-                "url": it.get("url"),
-                **classify(title),
-            })
+            out.append(_news_event(
+                code, name, title, it.get("code"), it.get("mediaName") or "",
+                published, it.get("url"),
+            ))
+        return out
+
+    def _sina_news(self, code: str, name: str, since: date) -> List[Dict[str, Any]]:
+        symbol = _sina_symbol(code)
+        res = self.client.get("sina", SINA_NEWS_URL.format(symbol=symbol), headers={
+            **_UA, "Referer": "https://finance.sina.com.cn",
+        }, timeout=8)
+        if not res.ok or res.response is None:
+            raise RuntimeError(res.error or "新浪资讯接口请求失败")
+        raw = res.response.content or b""
+        text = raw.decode("gbk", errors="replace")
+        if "datelist" not in text and getattr(res.response, "text", ""):
+            text = res.response.text
+        out = []
+        seen = set()
+        for day, hm, url, title in _SINA_NEWS_RE.findall(text):
+            title = html.unescape(re.sub(r"\s+", " ", title)).strip()
+            published = _parse_dt(f"{day} {hm}")
+            if not _news_is_about(title, name, published, since):
+                continue
+            if title in seen:
+                continue
+            seen.add(title)
+            out.append(_news_event(code, name, title, url, "新浪财经", published, url))
         return out
 
     # ---- 全市场公告（雷达用）----
@@ -616,9 +681,17 @@ class NewsCatalystService:
         else:
             sources["news"] = {"ok": False, "error": "缺少股票名称，无法过滤新闻"}
 
+        data = self._assemble(code, name, events, sources, now)
         if not any(s.get("ok") for s in sources.values()):
-            raise RuntimeError("公告和新闻都获取失败：" + "；".join(s.get("error", "") for s in sources.values()))
-        return self._assemble(code, name, events, sources, now)
+            # 备用源也没有：仍返回可渲染的空结果，避免整卡变成加载失败。
+            data["degraded"] = True
+            data["score"] = 0
+            data["raw"] = 0
+            data["label"] = "中性"
+            data["tone"] = "flat"
+            data["summary"] = "公告和新闻暂时都取不到，消息面按中性处理"
+            logger.warning(f"[news] {code} 公告和新闻都不可用，返回降级空结果")
+        return data
 
     def stocks_from_announcements(self, codes: Sequence[str]) -> Dict[str, Dict[str, Any]]:
         """
@@ -744,7 +817,7 @@ def set_service(service: Optional[NewsCatalystService]) -> None:
 
 
 def get_stock_news(code: str, name: str = "", refresh: bool = False) -> Tuple[Dict[str, Any], str]:
-    """返回 (个股消息面, 缓存状态 fresh/stale/built)。取不到时抛异常。"""
+    """返回 (个股消息面, 缓存状态 fresh/stale/built)。数据源都失败时 data.degraded 为真，不抛异常。"""
     builder = lambda: get_service().stock(code, name)  # noqa: E731
     if refresh:
         data = builder()
@@ -756,10 +829,13 @@ def get_stock_news(code: str, name: str = "", refresh: bool = False) -> Tuple[Di
 def get_stock_news_safe(code: str, name: str = "") -> Optional[Dict[str, Any]]:
     """给评分引擎用：取不到就返回 None（消息面维度显示"暂无"，不影响其他维度）。"""
     try:
-        return get_stock_news(code, name)[0]
+        data = get_stock_news(code, name)[0]
     except Exception as exc:
         logger.info(f"[news] {code} 消息面暂无：{exc}")
         return None
+    if data.get("degraded"):
+        return None
+    return data
 
 
 def get_stocks_news_bulk(codes: Sequence[str]) -> Dict[str, Dict[str, Any]]:
