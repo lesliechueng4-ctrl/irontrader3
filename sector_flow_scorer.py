@@ -9,9 +9,68 @@ import pandas as pd
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 from data_fetcher import DataFetcher
+from data_source_client import looks_like_disconnect
 from logger_config import get_logger
 
 logger = get_logger(__name__)
+
+_INVALID_SECTORS = {"", "-", "--", "None", "none", "未知", "nan", "NaN"}
+_EASTMONEY_BATCH_URL = "https://push2.eastmoney.com/api/qt/ulist.np/get"
+
+
+def _clean_sector(value) -> str:
+    text = str(value or "").strip()
+    if text in _INVALID_SECTORS:
+        return ""
+    try:
+        float(text)
+    except ValueError:
+        return text
+    return ""
+
+
+def _secid(code: str) -> str:
+    return f"1.{code}" if str(code).startswith("6") else f"0.{code}"
+
+
+def _code_from_field(value) -> str:
+    text = str(value or "").strip()
+    if text.endswith(".0"):
+        text = text[:-2]
+    digits = "".join(ch for ch in text if ch.isdigit())
+    return digits if len(digits) == 6 else ""
+
+
+def eastmoney_blocked(client) -> bool:
+    checker = getattr(client, "is_circuit_open", None)
+    return bool(checker and checker("eastmoney"))
+
+
+def note_eastmoney_down(client, error: str) -> None:
+    note = getattr(client, "note_source_down", None)
+    if note:
+        note("eastmoney", error or "disconnected")
+
+
+def _parse_sector_batch(payload) -> Dict[str, str]:
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, dict):
+        return {}
+    diff = data.get("diff")
+    if isinstance(diff, dict):
+        rows = [row for row in diff.values() if isinstance(row, dict)]
+    elif isinstance(diff, list):
+        rows = [row for row in diff if isinstance(row, dict)]
+    else:
+        return {}
+    found = {}
+    for row in rows:
+        code = _code_from_field(row.get("f12"))
+        # f127 是 quote 的行业；列表接口有时把行业放在 f100
+        sector = _clean_sector(row.get("f127")) or _clean_sector(row.get("f100"))
+        if code and sector:
+            found[code] = sector
+    return found
 
 
 class SectorFlowScorer:
@@ -19,6 +78,8 @@ class SectorFlowScorer:
 
     def __init__(self, data_fetcher: DataFetcher):
         self.fetcher = data_fetcher
+        # 一次扫描共用的代码→行业表。None 表示当前没有扫描批次。
+        self._scan_sector_map: Optional[Dict[str, str]] = None
 
     def score_sector(self, stock_code: str, stock_sector: str = None) -> dict:
         """
@@ -144,78 +205,205 @@ class SectorFlowScorer:
         results.sort(key=lambda x: x['net_inflow'], reverse=True)
         return results
 
-    def _get_stock_sector(self, stock_code: str) -> str:
-        """获取个股所属行业板块"""
-        clean_code = self.fetcher._normalize_code(stock_code)
+    def prepare_sectors(self, codes: List[str]) -> Dict[str, str]:
+        """为这一轮扫描建一张代码→行业表。
 
-        # 行业几乎不变，优先读 7 天缓存，避免每次精评都打网络
+        顺序：7 天缓存、涨停池里已有的行业、一次批量行情。
+        东财熔断或本轮已确认断开时，不再逐只打 quote / akshare。
+        仍然没有的记为「未知」，不把扫描拖死。
+        """
+        cleans: List[str] = []
+        seen = set()
+        for code in codes or []:
+            clean = self.fetcher._normalize_code(code)
+            if clean and clean not in seen:
+                seen.add(clean)
+                cleans.append(clean)
+
+        table: Dict[str, str] = {}
+        missing: List[str] = []
+        for clean in cleans:
+            cached = self.fetcher._get_cache(f"stock_sector_{clean}")
+            sector = _clean_sector(cached)
+            if sector:
+                table[clean] = sector
+            else:
+                missing.append(clean)
+
+        if missing:
+            pool_map: Dict[str, str] = {}
+            try:
+                for stock in self.fetcher.get_limit_up_pool() or []:
+                    pooled = self.fetcher._normalize_code(stock.get("code", ""))
+                    sector = _clean_sector(stock.get("sector"))
+                    if pooled and sector:
+                        pool_map[pooled] = sector
+            except Exception as e:
+                logger.warning(f"涨停池行业读取失败: {e}")
+            still: List[str] = []
+            for clean in missing:
+                sector = pool_map.get(clean, "")
+                if sector:
+                    table[clean] = sector
+                    self.fetcher._set_cache(f"stock_sector_{clean}", sector)
+                else:
+                    still.append(clean)
+            missing = still
+
+        batch_hits = 0
+        client = getattr(self.fetcher, "source_client", None)
+        if missing and not eastmoney_blocked(client):
+            fetched = self._fetch_sectors_batch(missing)
+            if fetched:
+                for clean, sector in fetched.items():
+                    if clean in missing and sector:
+                        table[clean] = sector
+                        self.fetcher._set_cache(f"stock_sector_{clean}", sector)
+                        batch_hits += 1
+
+        unknown = 0
+        for clean in cleans:
+            if clean not in table:
+                table[clean] = "未知"
+                unknown += 1
+        self._scan_sector_map = table
+        logger.info(
+            f"行业对照表：{len(cleans)} 只，批量命中 {batch_hits}，未知 {unknown}"
+        )
+        return table
+
+    def clear_sector_map(self) -> None:
+        self._scan_sector_map = None
+
+    def _get_stock_sector(self, stock_code: str) -> str:
+        """获取个股所属行业板块。扫描中优先读本轮对照表。"""
+        clean_code = self.fetcher._normalize_code(stock_code)
+        mapped = self._scan_sector_map
+        if mapped is not None and clean_code in mapped:
+            return mapped[clean_code] or "未知"
+
         cache_key = f"stock_sector_{clean_code}"
-        cached = self.fetcher._get_cache(cache_key)
+        cached = _clean_sector(self.fetcher._get_cache(cache_key))
         if cached:
             return cached
 
-        # 先从涨停池查找
-        zt_pool = self.fetcher.get_limit_up_pool()
-        for stock in zt_pool:
-            if stock.get('code') == clean_code:
-                sector = stock.get('sector', '未知')
-                if sector and sector != '未知':
+        for stock in self.fetcher.get_limit_up_pool() or []:
+            if self.fetcher._normalize_code(stock.get("code", "")) == clean_code:
+                sector = _clean_sector(stock.get("sector"))
+                if sector:
                     self.fetcher._set_cache(cache_key, sector)
-                return sector
+                    return sector
+                break
+
+        client = getattr(self.fetcher, "source_client", None)
+        if eastmoney_blocked(client):
+            return "未知"
 
         sector = self._get_stock_sector_from_eastmoney(clean_code)
-        if sector and sector != '未知':
+        if sector and sector != "未知":
             self.fetcher._set_cache(cache_key, sector)
             return sector
+        if eastmoney_blocked(client):
+            return "未知"
 
-        # 使用 akshare 获取个股信息
         try:
             df = ak.stock_individual_info_em(symbol=clean_code)
             if df is not None and not df.empty:
-                # 查找行业信息
                 for _, row in df.iterrows():
-                    item = str(row.iloc[0]) if len(row) > 0 else ''
-                    value = str(row.iloc[1]) if len(row) > 1 else ''
-                    if '行业' in item:
-                        if value and value != '未知':
-                            self.fetcher._set_cache(cache_key, value)
+                    item = str(row.iloc[0]) if len(row) > 0 else ""
+                    value = _clean_sector(row.iloc[1]) if len(row) > 1 else ""
+                    if "行业" in item and value:
+                        self.fetcher._set_cache(cache_key, value)
                         return value
         except Exception as e:
+            if looks_like_disconnect(e):
+                note_eastmoney_down(client, str(e))
             logger.warning(f"获取 {clean_code} 板块信息失败: {e}")
 
-        return '未知'
+        return "未知"
+
+    def _fetch_sectors_batch(self, codes: List[str]) -> Optional[Dict[str, str]]:
+        """一次 ulist 请求取多只股票的行业。失败返回 None，调用方不再逐只重试。"""
+        client = getattr(self.fetcher, "source_client", None)
+        if client is None or not codes or eastmoney_blocked(client):
+            return None
+        try:
+            result = client.get(
+                "eastmoney",
+                _EASTMONEY_BATCH_URL,
+                params={
+                    "fltt": "2",
+                    "invt": "2",
+                    "fields": "f12,f127,f100",
+                    "secids": ",".join(_secid(code) for code in codes),
+                    "ut": "b2884a393a59ad64002292a3e90d46a5",
+                },
+                headers={
+                    "User-Agent": "Mozilla/5.0",
+                    "Referer": "http://quote.eastmoney.com",
+                },
+                timeout=6,
+                retries=1,
+            )
+        except Exception as e:
+            if looks_like_disconnect(e):
+                note_eastmoney_down(client, str(e))
+            logger.warning(f"批量获取行业失败: {e}")
+            return None
+
+        if getattr(result, "circuit_open", False):
+            return None
+        if not getattr(result, "ok", False) or not getattr(result, "response", None):
+            error = getattr(result, "error", "") or "eastmoney batch failed"
+            if looks_like_disconnect(error):
+                note_eastmoney_down(client, error)
+            logger.info(f"批量行业未取到，跳过逐只请求: {error}")
+            return None
+        try:
+            payload = result.response.json()
+        except Exception as e:
+            logger.warning(f"批量行业解析失败: {e}")
+            return None
+        return _parse_sector_batch(payload)
 
     def _get_stock_sector_from_eastmoney(self, code: str) -> str:
-        """用东方财富 quote 接口兜底获取行业，规避 AKShare 个股信息结构变化。"""
+        """单票兜底。熔断或连接断开时直接返回未知，不再打东财。"""
         try:
-            source_client = getattr(self.fetcher, 'source_client', None)
-            if source_client is None:
-                return '未知'
+            source_client = getattr(self.fetcher, "source_client", None)
+            if source_client is None or eastmoney_blocked(source_client):
+                return "未知"
 
-            secid = f"1.{code}" if code.startswith('6') else f"0.{code}"
             result = source_client.get(
                 "eastmoney",
                 "https://push2.eastmoney.com/api/qt/stock/get",
                 params={
-                    'secid': secid,
-                    'fields': 'f57,f58,f127',
-                    'ut': 'b2884a393a59ad64002292a3e90d46a5',
+                    "secid": _secid(code),
+                    "fields": "f57,f58,f127",
+                    "ut": "b2884a393a59ad64002292a3e90d46a5",
                 },
                 headers={
-                    'User-Agent': 'Mozilla/5.0',
-                    'Referer': 'http://quote.eastmoney.com',
+                    "User-Agent": "Mozilla/5.0",
+                    "Referer": "http://quote.eastmoney.com",
                 },
                 timeout=6,
+                retries=1,
             )
+            if getattr(result, "circuit_open", False):
+                return "未知"
             if not result.ok or not result.response:
-                return '未知'
-            data = result.response.json().get('data') or {}
-            value = str(data.get('f127') or '').strip()
-            if value and value not in ('-', '--', 'None', '未知'):
+                error = getattr(result, "error", "") or ""
+                if looks_like_disconnect(error):
+                    note_eastmoney_down(source_client, error)
+                return "未知"
+            data = result.response.json().get("data") or {}
+            value = _clean_sector(data.get("f127"))
+            if value:
                 return value
         except Exception as e:
+            if looks_like_disconnect(e):
+                note_eastmoney_down(getattr(self.fetcher, "source_client", None), str(e))
             logger.warning(f"东方财富获取 {code} 板块信息失败: {e}")
-        return '未知'
+        return "未知"
 
     def _get_sector_flow(self, sector_name: str) -> dict:
         """获取板块资金流向数据"""

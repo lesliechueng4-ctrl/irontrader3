@@ -22,6 +22,19 @@ from news_weighting import lowbuy_news_dimension
 
 logger = get_logger(__name__)
 
+# 默认 4 线程。环境变量可改小；上限 4，避免把数据源打封。
+KLINE_PRELOAD_WORKERS_DEFAULT = 4
+KLINE_PRELOAD_WORKERS_MAX = 4
+
+
+def kline_preload_workers(stock_count: int) -> int:
+    raw = os.getenv("LOWBUY_KLINE_PRELOAD_WORKERS", str(KLINE_PRELOAD_WORKERS_DEFAULT))
+    try:
+        configured = int(raw)
+    except (TypeError, ValueError):
+        configured = KLINE_PRELOAD_WORKERS_DEFAULT
+    return max(1, min(configured, KLINE_PRELOAD_WORKERS_MAX, stock_count or 1))
+
 
 class LowBuyEngine:
     """低吸综合评分引擎"""
@@ -452,12 +465,7 @@ class LowBuyEngine:
         except Exception as e:
             logger.warning(f"实时行情预加载失败: {e}")
 
-        raw_workers = os.getenv("LOWBUY_KLINE_PRELOAD_WORKERS", "1")
-        try:
-            configured_workers = int(raw_workers)
-        except (TypeError, ValueError):
-            configured_workers = 1
-        max_workers = max(1, min(configured_workers, len(stock_list) or 1))
+        max_workers = kline_preload_workers(len(stock_list))
 
         logger.info(f"K线数据预加载（{max_workers}线程）...")
         success_count = 0
@@ -640,6 +648,35 @@ class LowBuyEngine:
                 self._clear_scan_realtime_snapshot()
                 raise
 
+        # 精评开始前建好本轮行业对照表，避免十几个线程各自打东财
+        sector_scorer = getattr(self, "sector_scorer", None)
+        if candidates and sector_scorer is not None:
+            try:
+                sector_scorer.prepare_sectors(candidates)
+            except Exception as e:
+                logger.warning(f"行业对照表准备失败，缺行业按未知计: {e}")
+
+        try:
+            return self._score_candidates(
+                candidates,
+                min_score=min_score,
+                emit_progress=emit_progress,
+                ensure_not_cancelled=ensure_not_cancelled,
+                cancel_check=cancel_check,
+            )
+        finally:
+            clear_map = getattr(sector_scorer, "clear_sector_map", None)
+            if clear_map:
+                clear_map()
+
+    def _score_candidates(
+        self,
+        candidates,
+        min_score: float,
+        emit_progress,
+        ensure_not_cancelled,
+        cancel_check,
+    ) -> List[dict]:
         # Step 3: 精细评分（并发化）
         # 共享数据已预热 + 各股票缓存键互不相同，线程化是低风险的，
         # 相比逐只串行可提速 5~8 倍

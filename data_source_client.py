@@ -233,6 +233,24 @@ class DataSourceClient:
             }
         return self._state[source]
 
+    def is_circuit_open(self, source: str) -> bool:
+        """Public circuit check shared by quote, sector lookup, and sector money flow."""
+        return self._is_circuit_open(source)
+
+    def note_source_down(self, source: str, error: str = "") -> None:
+        """Open the circuit now. A confirmed disconnect this round skips the rest of the batch."""
+        policy = self._policy(source)
+        with self._lock:
+            state = self._state_for(source)
+            state["failures"] = max(int(state.get("failures", 0)), int(policy["max_failures"]))
+            state["failure_count"] = int(state.get("failure_count", 0)) + 1
+            state["last_error"] = (error or "disconnected")[:300]
+            state["last_failure_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            state["open_until"] = max(
+                float(state.get("open_until", 0) or 0),
+                time.time() + float(policy["cooldown"]),
+            )
+
     def _is_circuit_open(self, source: str) -> bool:
         with self._lock:
             return self._state_for(source).get("open_until", 0) > time.time()
@@ -279,3 +297,24 @@ class DataSourceClient:
     @staticmethod
     def _host(url: str) -> str:
         return urlparse(url).netloc or url
+
+
+_DISCONNECT_HINTS = (
+    "remotedisconnected",
+    "connectionerror",
+    "connection aborted",
+    "connection reset",
+    "connecttimeout",
+    "readtimeout",
+    "timeout",
+    "protocolerror",
+    "remote end closed",
+    "max retries exceeded",
+    "newconnectionerror",
+)
+
+
+def looks_like_disconnect(error: object) -> bool:
+    """Connection failures that should open the shared eastmoney circuit."""
+    text = f"{type(error).__name__} {error}".lower()
+    return any(hint in text for hint in _DISCONNECT_HINTS)

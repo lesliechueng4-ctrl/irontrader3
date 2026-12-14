@@ -9,6 +9,7 @@ import StockSearch from '../components/StockSearch';
 import { useStoredJson } from '../utils/storage';
 import NewsCard from './research/NewsCard';
 import { ConclusionCard, DetailCards, DragonCard, KlineCard, LowbuyCard, SourceHealthRow } from './research/Panels';
+import { changeColor } from '../theme';
 
 interface Props {
   onOpenStock: (code: string, name?: string) => void;
@@ -53,6 +54,8 @@ export default function Research({ onOpenStock }: Props) {
   const candles = kline.data?.candles ?? [];
   const lastCandle = candles[candles.length - 1];
   const prevCandle = candles[candles.length - 2];
+  const lastChange =
+    lastCandle && prevCandle ? ((lastCandle.close - prevCandle.close) / prevCandle.close) * 100 : undefined;
   const name =
     data?.dragon?.stock_info?.name || data?.lowbuy?.stock_name || params.get('sname') || (code ?? '');
 
@@ -96,59 +99,80 @@ export default function Research({ onOpenStock }: Props) {
         </div>
       )}
 
-      {code && analyze.isLoading && (
-        <div className="research-loading">
-          <div className="muted">正在综合研究 {name}：龙头战法 + 低吸五维评分，通常需要 10–40 秒…</div>
-          <Skeleton active paragraph={{ rows: 4 }} />
-          <Skeleton active paragraph={{ rows: 8 }} />
-        </div>
-      )}
-
-      {code && analyze.isError && (
-        <Alert
-          type="error"
-          showIcon
-          message="研究失败"
-          description={`${(analyze.error as Error).message}。可能是代码不存在或数据源暂不可用，稍后点"重新研究"。`}
-          action={<a onClick={() => analyze.refetch()}>重试</a>}
-        />
-      )}
-
-      {code && data && (
+      {code && (
         <div className="research-grid">
-          <ConclusionCard
-            data={data}
-            code={code}
-            name={name}
-            fetching={analyze.isFetching}
-            onRefresh={() => {
-              analyze.refetch();
-              kline.refetch();
-            }}
-            onIntraday={() => onOpenStock(code, name)}
-            newsAlerts={news.data?.data.alerts}
-            lastClose={lastCandle?.close}
-            lastChange={
-              lastCandle && prevCandle ? ((lastCandle.close - prevCandle.close) / prevCandle.close) * 100 : undefined
-            }
-          />
-          <NewsCard code={code} name={params.get('sname') ?? undefined} />
+          {analyze.isLoading && (
+            <section className="conclusion-card">
+              <div className="conclusion-top">
+                <div className="conclusion-stock">
+                  <h2>{name}</h2>
+                  <span className="num muted">{code}</span>
+                  {lastCandle && lastCandle.close > 0 && (
+                    <span className="num conclusion-price" style={{ color: changeColor(lastChange) }}>
+                      {lastCandle.close.toFixed(2)}
+                      {lastChange != null && (
+                        <small>
+                          {' '}
+                          {lastChange > 0 ? '+' : ''}
+                          {lastChange.toFixed(2)}%
+                        </small>
+                      )}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="muted">正在综合研究 {name}：龙头战法 + 低吸五维评分，通常需要 10–40 秒…</div>
+              <Skeleton active paragraph={{ rows: 3 }} />
+            </section>
+          )}
+
+          {analyze.isError && (
+            <Alert
+              type="error"
+              showIcon
+              message="研究失败"
+              description={`${(analyze.error as Error).message}。可能是代码不存在或数据源暂不可用，稍后点"重新研究"。`}
+              action={<a onClick={() => analyze.refetch()}>重试</a>}
+            />
+          )}
+
+          {data && (
+            <ConclusionCard
+              data={data}
+              code={code}
+              name={name}
+              fetching={analyze.isFetching}
+              onRefresh={() => {
+                analyze.refetch();
+                kline.refetch();
+              }}
+              onIntraday={() => onOpenStock(code, name)}
+              newsAlerts={news.data?.data.alerts}
+              lastClose={lastCandle?.close}
+              lastChange={lastChange}
+            />
+          )}
+          {data && <NewsCard code={code} name={params.get('sname') ?? undefined} />}
           <div className="research-row">
             <KlineCard
               candles={kline.data?.candles}
               loading={kline.isLoading}
               error={kline.isError ? (kline.error as Error).message : undefined}
-              tech={data.lowbuy?.dimensions?.technical}
+              tech={data?.lowbuy?.dimensions?.technical}
             />
-            <LowbuyCard lowbuy={data.lowbuy} error={data.errors?.lowbuy} />
+            {data && <LowbuyCard lowbuy={data.lowbuy} error={data.errors?.lowbuy} />}
           </div>
-          <DetailCards lowbuy={data.lowbuy?.data_error ? null : data.lowbuy} />
-          <DragonCard
-            dragon={data.dragon}
-            error={data.errors?.dragon}
-            finalExecutable={data.final_conclusion?.status === 'EXECUTABLE'}
-          />
-          <SourceHealthRow health={data.lowbuy?.data_source_health} time={data.lowbuy?.timestamp} />
+          {data && (
+            <>
+              <DetailCards lowbuy={data.lowbuy?.data_error ? null : data.lowbuy} />
+              <DragonCard
+                dragon={data.dragon}
+                error={data.errors?.dragon}
+                finalExecutable={data.final_conclusion?.status === 'EXECUTABLE'}
+              />
+              <SourceHealthRow health={data.lowbuy?.data_source_health} time={data.lowbuy?.timestamp} />
+            </>
+          )}
         </div>
       )}
     </div>

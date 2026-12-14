@@ -5,7 +5,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } fr
 import Dashboard from './pages/Dashboard';
 import { useThemeMode } from './ThemeContext';
 import UserMenu from './components/UserMenu';
-import { researchSearch } from './utils/routes';
+import { researchEntryTarget, researchSearch } from './utils/routes';
 
 // 日内抽屉、研报（ECharts）和其余页面按需加载，首屏只下载作战大屏
 const IntradayDrawer = lazy(() => import('./components/IntradayDrawer'));
@@ -74,6 +74,7 @@ export default function App() {
   }, [setParams]);
 
   const activeKey = NAV.some((n) => n.key === location.pathname) ? location.pathname : location.pathname === '/accounts' ? '' : '/';
+  const researchTarget = researchEntryTarget(location.pathname, location.search);
 
   return (
     <>
@@ -112,7 +113,16 @@ export default function App() {
       <main className="app-body">
         <Suspense fallback={<Skeleton active paragraph={{ rows: 8 }} />}>
           <Routes>
-            <Route path="/" element={<Dashboard onOpenStock={openStock} />} />
+            <Route
+              path="/"
+              element={
+                researchTarget ? (
+                  <Navigate to={researchTarget} replace />
+                ) : (
+                  <Dashboard onOpenStock={openStock} />
+                )
+              }
+            />
             <Route path="/scanners" element={<Scanners onOpenStock={openStock} />} />
             <Route path="/research" element={<Research onOpenStock={openStock} />} />
             <Route path="/plan" element={<Plan />} />

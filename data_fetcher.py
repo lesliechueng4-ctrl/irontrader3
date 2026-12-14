@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 from cache_manager import CacheManager
-from data_source_client import DataSourceClient
+from data_source_client import DataSourceClient, looks_like_disconnect
 from runtime_paths import application_data_dir
 
 _AKSHARE_HISTORY_LOCK = threading.Lock()
@@ -913,6 +913,9 @@ class DataFetcher:
 
         东方财富断开时改用同花顺；两个源都没有时用最近一次成功缓存，并在
         sector_money_flow_meta 里标 stale/cached。不会把连接错误抛给页面。
+
+        东财熔断与个股行业查询共用 data_source_client：熔断已打开，或本轮已经
+        确认断开时，不再先打 eastmoney_industry 空等超时。
         """
         cache_key = "sector_money_flow"
         if not force_refresh:
@@ -925,18 +928,25 @@ class DataFetcher:
             if time.time() < self._fail_until.get(cache_key, 0.0):
                 return self._sector_money_flow_fallback(cache_key, "冷却期内")
 
-        loaders = [
-            (
+        client = getattr(self, "source_client", None)
+        eastmoney_open = bool(client is not None and client.is_circuit_open("eastmoney"))
+        loaders = []
+        if eastmoney_open:
+            logger.info("东财熔断打开，板块资金流跳过 eastmoney，改走同花顺或最近成功缓存")
+        else:
+            loaders.append((
                 "eastmoney_industry",
                 lambda: ak.stock_sector_fund_flow_rank(
                     indicator="今日",
                     sector_type="行业资金流"
                 ),
-            ),
-            ("ths_industry", lambda: ak.stock_fund_flow_industry(symbol="即时")),
-        ]
+            ))
+        loaders.append(("ths_industry", lambda: ak.stock_fund_flow_industry(symbol="即时")))
 
         for source_name, loader in loaders:
+            if source_name == "eastmoney_industry" and client is not None and client.is_circuit_open("eastmoney"):
+                logger.info("东财熔断打开，板块资金流跳过 eastmoney，改走同花顺或最近成功缓存")
+                continue
             try:
                 df = loader()
                 normalized = self._normalize_sector_money_flow_frame(df, source_name)
@@ -950,6 +960,8 @@ class DataFetcher:
                 logger.info(f"板块资金流 {source_name} 没有可用数据，尝试下一个源")
             except Exception as e:
                 logger.warning(f"获取板块资金流失败 {source_name}: {e}")
+                if source_name == "eastmoney_industry" and client is not None and looks_like_disconnect(e):
+                    client.note_source_down("eastmoney", str(e))
 
         self._fail_until[cache_key] = time.time() + self.FAIL_COOLDOWN
         return self._sector_money_flow_fallback(cache_key, "数据源不可用")

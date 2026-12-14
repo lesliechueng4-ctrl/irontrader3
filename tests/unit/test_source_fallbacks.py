@@ -90,6 +90,48 @@ def _fetcher(tmp_path, monkeypatch):
     return DataFetcher()
 
 
+def test_sector_money_skips_eastmoney_when_circuit_is_open(tmp_path, monkeypatch):
+    fetcher = _fetcher(tmp_path, monkeypatch)
+    fetcher.source_client.note_source_down("eastmoney", "RemoteDisconnected: closed")
+    calls = {"eastmoney": 0, "ths": 0}
+
+    def boom():
+        calls["eastmoney"] += 1
+        raise AssertionError("eastmoney should be skipped while the circuit is open")
+
+    frame = pd.DataFrame({"行业": ["电力"], "净额": [1.5], "净占比": [2.0]})
+
+    def ths(symbol="即时"):
+        calls["ths"] += 1
+        return frame
+
+    monkeypatch.setattr(data_fetcher_module.ak, "stock_sector_fund_flow_rank", boom)
+    monkeypatch.setattr(data_fetcher_module.ak, "stock_fund_flow_industry", ths)
+
+    result = fetcher.get_sector_money_flow_map(force_refresh=True)
+    assert calls == {"eastmoney": 0, "ths": 1}
+    assert result["电力"]["source"] == "ths_industry"
+    assert fetcher.source_client.is_circuit_open("eastmoney")
+
+
+def test_sector_money_opens_shared_circuit_after_one_disconnect(tmp_path, monkeypatch):
+    fetcher = _fetcher(tmp_path, monkeypatch)
+    calls = {"eastmoney": 0}
+
+    def boom(*args, **kwargs):
+        calls["eastmoney"] += 1
+        raise RemoteDisconnected("Remote end closed connection without response")
+
+    frame = pd.DataFrame({"行业": ["电力"], "净额": [1.5], "净占比": [2.0]})
+    monkeypatch.setattr(data_fetcher_module.ak, "stock_sector_fund_flow_rank", boom)
+    monkeypatch.setattr(data_fetcher_module.ak, "stock_fund_flow_industry", lambda symbol="即时": frame)
+
+    fetcher.get_sector_money_flow_map(force_refresh=True)
+    fetcher.get_sector_money_flow_map(force_refresh=True)
+    assert calls["eastmoney"] == 1
+    assert fetcher.source_client.is_circuit_open("eastmoney")
+
+
 def test_sector_money_uses_ths_when_eastmoney_disconnects(tmp_path, monkeypatch):
     fetcher = _fetcher(tmp_path, monkeypatch)
 
