@@ -5,7 +5,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } fr
 import Dashboard from './pages/Dashboard';
 import { useThemeMode } from './ThemeContext';
 import UserMenu from './components/UserMenu';
-import { researchEntryTarget, researchSearch } from './utils/routes';
+import { dashboardEntrySearch, researchEntryTarget, researchSearch } from './utils/routes';
 
 // 日内抽屉、研报（ECharts）和其余页面按需加载，首屏只下载作战大屏
 const IntradayDrawer = lazy(() => import('./components/IntradayDrawer'));
@@ -85,7 +85,12 @@ export default function App() {
         <Tabs
           className="app-nav"
           activeKey={activeKey}
-          onChange={(key) => navigate({ pathname: key, search: location.search })}
+          onChange={(key) =>
+            navigate({
+              pathname: key,
+              search: key === '/' ? dashboardEntrySearch(location.search) : location.search,
+            })
+          }
           items={NAV}
         />
         <div className="header-actions">
