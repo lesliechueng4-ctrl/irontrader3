@@ -45,6 +45,10 @@ access_keys.json
 node_modules/
 *.tsbuildinfo
 
-# 本地工具产生的目录
+# 本地工具与临时调试文件
 .workbuddy/
 .codex_artifacts/
+ocr_output/
+temp_frames/
+ocr_test.txt
+scratch_*.json

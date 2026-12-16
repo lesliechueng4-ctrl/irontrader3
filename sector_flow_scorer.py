@@ -41,6 +41,19 @@ def _code_from_field(value) -> str:
     return digits if len(digits) == 6 else ""
 
 
+def _as_number(value, default=0):
+    """缺字段、空值和无法解析的排名/净流入按默认值，避免 None 和整数比较。"""
+    if isinstance(value, bool) or value is None:
+        return default
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    if number != number:
+        return default
+    return number
+
+
 def eastmoney_blocked(client) -> bool:
     checker = getattr(client, "is_circuit_open", None)
     return bool(checker and checker("eastmoney"))
@@ -182,11 +195,14 @@ class SectorFlowScorer:
 
         results = []
         for sector_name, flow_data in flow_map.items():
-            net_inflow = flow_data.get('net_inflow', 0)
-            rank = flow_data.get('rank', 999)
+            raw_inflow = flow_data.get('net_inflow', 0)
+            net_inflow = None if raw_inflow is None else _as_number(raw_inflow, 0)
+            rank = _as_number(flow_data.get('rank', 999), 999)
             
-            # 简单评分
-            if net_inflow > 0:
+            # 简单评分。没有净流入时不判成流出。
+            if net_inflow is None:
+                status = '横盘'
+            elif net_inflow > 0:
                 status = '流入'
             elif net_inflow < 0:
                 status = '流出'
@@ -201,8 +217,8 @@ class SectorFlowScorer:
                 'status': status,
             })
 
-        # 按净流入排序
-        results.sort(key=lambda x: x['net_inflow'], reverse=True)
+        # 按净流入排序。缺数的排在 0 附近，不和有数的板块比 None。
+        results.sort(key=lambda x: _as_number(x.get('net_inflow'), 0), reverse=True)
         return results
 
     def prepare_sectors(self, codes: List[str]) -> Dict[str, str]:
@@ -303,7 +319,10 @@ class SectorFlowScorer:
         if sector and sector != "未知":
             self.fetcher._set_cache(cache_key, sector)
             return sector
-        if eastmoney_blocked(client):
+        if client is not None:
+            # 已经用 source_client 直连问过 push2.eastmoney.com/api/qt/stock/get，
+            # ak.stock_individual_info_em 请求的是同一个东财接口，且普通 requests 会走系统代理，
+            # 没必要在 client 已存在时再重复打一次。
             return "未知"
 
         try:
@@ -468,11 +487,14 @@ class SectorFlowScorer:
         if not sector_stocks:
             return '走弱'  # 板块内无涨停
 
-        # 找龙头：封单最大或连板最多
-        leader = max(sector_stocks, key=lambda x: (x.get('limit_count', 0), x.get('seal_amount', 0)))
+        # 找龙头：封单最大或连板最多。字段缺失按 0，不拿 None 去比大小。
+        leader = max(
+            sector_stocks,
+            key=lambda x: (_as_number(x.get('limit_count'), 0), _as_number(x.get('seal_amount'), 0)),
+        )
 
-        seal_amount = leader.get('seal_amount', 0)
-        limit_count = leader.get('limit_count', 0)
+        seal_amount = _as_number(leader.get('seal_amount'), 0)
+        limit_count = _as_number(leader.get('limit_count'), 0)
 
         # 强封 + 多连板 = 强势
         if seal_amount > 100_000_000 and limit_count >= 2:
@@ -494,16 +516,21 @@ class SectorFlowScorer:
         if not sector_name or sector_name == '未知':
             return '中性'
 
-        net_inflow = sector_flow.get('net_inflow', 0)
-        rank = sector_flow.get('rank', 0)
-        total = sector_flow.get('total', 1)
+        raw_inflow = sector_flow.get('net_inflow', 0)
+        net_inflow = None if raw_inflow is None else _as_number(raw_inflow, 0)
+        rank = _as_number(sector_flow.get('rank', 0), 0)
+        total = _as_number(sector_flow.get('total', 1), 0)
 
-        if total == 0:
+        if total <= 0:
             return '中性'
 
         # 排名在前20% → 被切入方向
         if rank > 0 and rank <= max(1, total * 0.2):
             return '被切入'
+
+        # 没有净流入时，后面的切入/切出都判断不了。
+        if net_inflow is None:
+            return '中性'
         
         # 排名在后20% + 净流出 → 被切出方向
         if rank > 0 and rank >= total * 0.8 and net_inflow < 0:
@@ -528,10 +555,10 @@ class SectorFlowScorer:
         """
         score = 50  # 基准分
 
-        net_inflow = sector_flow.get('net_inflow', 0)
-        net_inflow_pct = sector_flow.get('net_inflow_pct', 0)
-        rank = sector_flow.get('rank', 0)
-        total = sector_flow.get('total', 1)
+        raw_inflow = sector_flow.get('net_inflow', 0)
+        net_inflow = None if raw_inflow is None else _as_number(raw_inflow, 0)
+        rank = _as_number(sector_flow.get('rank', 0), 0)
+        total = _as_number(sector_flow.get('total', 1), 0)
 
         # === 1. 资金流向 (±25分) ===
         if net_inflow is not None:

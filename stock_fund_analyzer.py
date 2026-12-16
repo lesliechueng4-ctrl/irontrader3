@@ -6,10 +6,18 @@
 
 import pandas as pd
 import time
-from datetime import datetime, timedelta
+from datetime import time as dt_time, timedelta
 from typing import Dict, Optional
 from data_fetcher import DataFetcher
+from logger_config import get_logger
+from market_clock import now as _market_now
+from market_clock import recent_trading_days as _recent_trading_days
 import akshare as ak
+
+logger = get_logger(__name__)
+
+# 东方财富龙虎榜盘后公布，大约 17 点后才齐（北京时间）
+LHB_PUBLISH_TIME = dt_time(17, 0)
 
 
 class StockFundAnalyzer:
@@ -17,6 +25,19 @@ class StockFundAnalyzer:
 
     def __init__(self, data_fetcher: DataFetcher):
         self.fetcher = data_fetcher
+
+    @staticmethod
+    def _num(value, default=0.0):
+        """缺字段时按 0。显式 None 不能拿去和金额比较。"""
+        if value is None:
+            return default
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return default
+        if number != number:
+            return default
+        return number
 
     @staticmethod
     def _empty_fund_flow() -> dict:
@@ -503,27 +524,16 @@ class StockFundAnalyzer:
         }
 
         try:
-            # 尝试获取近期龙虎榜
-            today = datetime.now()
-            # 检查最近5个交易日是否有龙虎榜数据
-            for i in range(5):
-                check_date = (today - timedelta(days=i)).strftime('%Y%m%d')
-                cache_key = f"lhb_detail_{check_date}"
-                
-                df = self.fetcher._get_cache(cache_key)
-                if df is None:
-                    try:
-                        print(f"获取 {check_date} 龙虎榜数据...")
-                        df = ak.stock_lhb_detail_em(
-                            start_date=check_date, 
-                            end_date=check_date
-                        )
-                        if df is not None:
-                            self.fetcher._set_cache(cache_key, df)
-                    except Exception as e:
-                        print(f"从网络获取 {check_date} 龙虎榜失败: {e}")
-                        df = pd.DataFrame()
-                        self.fetcher._set_cache(cache_key, df)
+            # 龙虎榜按交易日查（北京时间），当天的要等盘后公布（约 17 点）才查。
+            for day in self._lhb_dates():
+                check_date = day.strftime('%Y%m%d')
+                df = self._cached_daily_frame(
+                    f"lhb_detail_{check_date}",
+                    f"lhb_miss_{check_date}",
+                    lambda d=check_date: ak.stock_lhb_detail_em(start_date=d, end_date=d),
+                    label=f"{check_date} 龙虎榜",
+                    cache_empty=day < _market_now().date(),
+                )
                 
                 if df is not None and not df.empty:
                     # 过滤出目标股票
@@ -539,9 +549,43 @@ class StockFundAnalyzer:
                             return self._parse_dragon_tiger(stock_df)
 
         except Exception as e:
-            print(f"获取 {code} 龙虎榜失败: {e}")
+            logger.warning(f"获取 {code} 龙虎榜失败: {e}")
 
         return default
+
+    def _lhb_dates(self) -> list:
+        """最近 5 个交易日；今天的龙虎榜盘后才公布，17 点前不查今天。"""
+        current = _market_now()
+        include_today = current.time() >= LHB_PUBLISH_TIME
+        return _recent_trading_days(5, include_today=include_today, now=current)
+
+    def _cached_daily_frame(self, cache_key: str, miss_key: str, fetch, *, label: str,
+                            cache_empty: bool) -> Optional[pd.DataFrame]:
+        """按日期取一张表并缓存。
+
+        - 取到非空结果：按 cache_key 的策略缓存（一天）。
+        - 空结果：只有确定不会再变时（cache_empty）才按一天缓存，否则只记一个短时间的“没取到”。
+        - 网络错误：只记短时间的“没取到”，避免一次断线让数据空一整天，也避免每只票都重试一遍。
+        """
+        df = self.fetcher._get_cache(cache_key)
+        if df is not None:
+            return df
+        if self.fetcher._get_cache(miss_key) is not None:
+            return None
+        try:
+            df = fetch()
+        except Exception as e:
+            logger.warning(f"获取 {label} 失败: {e}")
+            self.fetcher._set_cache(miss_key, True)
+            return None
+        if df is None or df.empty:
+            if cache_empty:
+                self.fetcher._set_cache(cache_key, pd.DataFrame())
+            else:
+                self.fetcher._set_cache(miss_key, True)
+            return None
+        self.fetcher._set_cache(cache_key, df)
+        return df
 
     def _parse_dragon_tiger(self, df: pd.DataFrame) -> dict:
         """解析龙虎榜数据"""
@@ -586,34 +630,23 @@ class StockFundAnalyzer:
         }
 
         try:
-            # 尝试获取融资融券明细
-            date_str = datetime.now().strftime('%Y%m%d')
-            if code.startswith('6'):
-                cache_key = f"margin_sse_{date_str}"
-                df = self.fetcher._get_cache(cache_key)
-                if df is None:
-                    try:
-                        print(f"从网络获取 {date_str} 上交所融资融券明细...")
-                        df = ak.stock_margin_detail_sse(date=date_str)
-                        if df is not None:
-                            self.fetcher._set_cache(cache_key, df)
-                    except Exception as e:
-                        print(f"获取上交所融资融券明细失败: {e}")
-                        df = pd.DataFrame()
-                        self.fetcher._set_cache(cache_key, df)
-            else:
-                cache_key = f"margin_szse_{date_str}"
-                df = self.fetcher._get_cache(cache_key)
-                if df is None:
-                    try:
-                        print(f"从网络获取 {date_str} 深交所融资融券明细...")
-                        df = ak.stock_margin_detail_szse(date=date_str)
-                        if df is not None:
-                            self.fetcher._set_cache(cache_key, df)
-                    except Exception as e:
-                        print(f"获取深交所融资融券明细失败: {e}")
-                        df = pd.DataFrame()
-                        self.fetcher._set_cache(cache_key, df)
+            # 交易所在下一个交易日早上才公布前一天的融资融券明细，所以从上一个交易日往前找。
+            # 以前查的是“今天”：交易所永远还没发，空结果又被缓存一整天，融资数据实际上一直是空的。
+            df = None
+            for day in _recent_trading_days(2, include_today=False):
+                date_str = day.strftime('%Y%m%d')
+                if code.startswith('6'):
+                    fetch = lambda d=date_str: ak.stock_margin_detail_sse(date=d)  # noqa: E731
+                    prefix, label = "margin_sse", "上交所融资融券明细"
+                else:
+                    fetch = lambda d=date_str: ak.stock_margin_detail_szse(date=d)  # noqa: E731
+                    prefix, label = "margin_szse", "深交所融资融券明细"
+                df = self._cached_daily_frame(
+                    f"{prefix}_{date_str}", f"margin_miss_{prefix}_{date_str}", fetch,
+                    label=f"{date_str} {label}", cache_empty=False,
+                )
+                if df is not None and not df.empty:
+                    break
 
             if df is not None and not df.empty:
                 # 查找目标股票
@@ -641,7 +674,7 @@ class StockFundAnalyzer:
                             'has_data': True,
                         }
         except Exception as e:
-            print(f"获取 {code} 融资融券失败: {e}")
+            logger.warning(f"获取 {code} 融资融券失败: {e}")
 
         return default
 
@@ -657,16 +690,18 @@ class StockFundAnalyzer:
         - 多方撤退: 主力+机构+融资都在卖
         - 散户接盘: 聪明钱卖，散户买
         """
-        main_today = fund_flow.get('main_net_inflow_today', 0) if fund_flow.get('today_has_data') else None
-        main_5day = fund_flow.get('main_net_inflow_5day', 0) if fund_flow.get('five_day_has_data') else None
+        raw_today = fund_flow.get('main_net_inflow_today', 0) if fund_flow.get('today_has_data') else None
+        raw_5day = fund_flow.get('main_net_inflow_5day', 0) if fund_flow.get('five_day_has_data') else None
+        main_today = None if raw_today is None else self._num(raw_today)
+        main_5day = None if raw_5day is None else self._num(raw_5day)
         trend = fund_flow.get('main_net_inflow_trend', '')
         
-        inst_net = dragon_tiger.get('institution_net', 0)
-        north_net = dragon_tiger.get('northbound_net', 0)
-        hot_money = dragon_tiger.get('hot_money_net', 0)
+        inst_net = self._num(dragon_tiger.get('institution_net', 0))
+        north_net = self._num(dragon_tiger.get('northbound_net', 0))
+        hot_money = self._num(dragon_tiger.get('hot_money_net', 0))
         has_lhb = dragon_tiger.get('has_data', False)
         
-        margin_change = margin.get('margin_balance_change', 0)
+        margin_change = self._num(margin.get('margin_balance_change', 0))
 
         # 强势共识: 主力流入 + (机构或北向买入)
         if main_today is not None and main_5day is not None and main_today > 0 and main_5day > 0:
@@ -709,15 +744,16 @@ class StockFundAnalyzer:
         """计算个股资金综合得分 (0-100)"""
         score = 50  # 基准分
 
-        main_today = fund_flow.get('main_net_inflow_today', 0)
+        raw_today = fund_flow.get('main_net_inflow_today', 0)
+        main_today = None if raw_today is None else self._num(raw_today)
         trend = fund_flow.get('main_net_inflow_trend', '')
         
         has_lhb = dragon_tiger.get('has_data', False)
-        inst_net = dragon_tiger.get('institution_net', 0)
-        north_net = dragon_tiger.get('northbound_net', 0)
+        inst_net = self._num(dragon_tiger.get('institution_net', 0))
+        north_net = self._num(dragon_tiger.get('northbound_net', 0))
 
         # === 1. 今日主力资金 (±15分) ===
-        if fund_flow.get('today_has_data'):
+        if fund_flow.get('today_has_data') and main_today is not None:
             if main_today > 100_000_000:      # 净流入 > 1亿
                 score += 15
             elif main_today > 50_000_000:     # 净流入 > 5000万
@@ -757,7 +793,7 @@ class StockFundAnalyzer:
                 score -= 3
 
         # === 4. 融资 (±5分) ===
-        margin_change = margin.get('margin_balance_change', 0)
+        margin_change = self._num(margin.get('margin_balance_change', 0))
         if margin.get('has_data'):
             if margin_change > 0:
                 score += 5

@@ -281,7 +281,8 @@ class WashPatternDataSourceTest(unittest.TestCase):
         self.assertEqual(result.iloc[-1]["date"].strftime("%Y-%m-%d"), "2026-08-05")
 
     def test_merge_sina_quote_appends_only_without_trading_day_gap(self):
-        cfg = scanner.ScanConfig(cache_max_stale_days=90)
+        # 固定 as-of 日期：不固定的话，过了 90 天这条用例会因“历史太旧”而失败
+        cfg = scanner.ScanConfig(as_of_date="2026-08-07", cache_max_stale_days=90)
         frame = scanner.add_ma(history_frame(rows=90, end="2026-08-06"))
         previous_close = float(frame.iloc[-1]["close"])
         quote = {
@@ -342,7 +343,10 @@ class WashPatternDataSourceTest(unittest.TestCase):
                 "600519": quote_for(current),
                 "000001": quote_for(gapped),
             }
+            fixed_now = datetime(2026, 8, 7, 15, 30)
             with patch.object(scanner, "wash_ohlcv_cache_dir", return_value=cache_dir), \
+                    patch.object(scanner, "current_local_datetime", return_value=fixed_now), \
+                    patch.object(scanner, "parse_as_of_date", return_value=fixed_now), \
                     patch.object(scanner, "fetch_sina_quote_snapshot", return_value=quotes), \
                     patch.object(scanner, "trade_dates_through", return_value=[
                         pd.Timestamp("2026-08-05").date(),

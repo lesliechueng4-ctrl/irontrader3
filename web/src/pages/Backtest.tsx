@@ -4,7 +4,7 @@ import {
   Slider, Switch, Tooltip,
 } from 'antd';
 import { CloseOutlined, SaveOutlined, UndoOutlined } from '@ant-design/icons';
-import ReactECharts from 'echarts-for-react';
+import Chart from '../components/Chart';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -292,7 +292,7 @@ export default function Backtest() {
           <div className="lab-charts">
             <Card title="收益分布" size="small" extra={<span className="muted small">每根柱子是落在这个收益区间的笔数</span>}>
               {r.metrics.n ? (
-                <ReactECharts option={histogramOption(r.histogram, palette)} style={{ height: 240 }} notMerge />
+                <Chart option={histogramOption(r.histogram, palette)} style={{ height: 240 }} notMerge />
               ) : (
                 <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有买得进的交易" />
               )}
@@ -307,7 +307,7 @@ export default function Backtest() {
                 </Tooltip>
               }>
               {r.equity.series.length ? (
-                <ReactECharts option={equityOption(r.equity, palette)} style={{ height: 240 }} notMerge />
+                <Chart option={equityOption(r.equity, palette)} style={{ height: 240 }} notMerge />
               ) : (
                 <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />
               )}

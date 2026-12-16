@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AutoComplete, Button, Collapse, Drawer, Empty, Grid, InputNumber, Segmented, Skeleton, Tooltip } from 'antd';
-import ReactECharts from 'echarts-for-react';
+import Chart from './Chart';
 import { FileSearchOutlined } from '@ant-design/icons';
 import { searchStocks, useIntradayChart, useIntradaySignals, useOrderBook, useWorkbench } from '../api/hooks';
 import { C, changeColor, fmtPct, type Palette } from '../theme';
@@ -260,7 +260,7 @@ export default function IntradayDrawer({ open, stock, onSelect, onClose, onResea
             {chart.data.error ? (
               <Empty description={chart.data.error} />
             ) : (
-              <ReactECharts option={priceOption} style={{ height: 400 }} notMerge />
+              <Chart option={priceOption} style={{ height: 400 }} notMerge />
             )}
           </section>
 
@@ -285,7 +285,7 @@ export default function IntradayDrawer({ open, stock, onSelect, onClose, onResea
               {
                 key: 'ind',
                 label: '展开 MACD / KDJ 走势',
-                children: <ReactECharts option={indicatorOption} style={{ height: 260 }} notMerge />,
+                children: <Chart option={indicatorOption} style={{ height: 260 }} notMerge />,
               },
             ]}
           />

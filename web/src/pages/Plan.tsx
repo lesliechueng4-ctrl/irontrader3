@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, Button, Card, Empty, Select, Skeleton, Switch, Table, Tag, Tooltip } from 'antd';
 import { SyncOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import ReactECharts from 'echarts-for-react';
+import Chart from '../components/Chart';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
@@ -370,11 +370,11 @@ function ValidationBody({ v, palette }: { v: PlanValidation; palette: ReturnType
       <div className="lab-charts plan-charts">
         <Card size="small" title="累计收益（隔日收盘卖）"
           extra={<Tooltip title="资金分 2 份轮动（持有到隔日收盘），每天累加当日平均收益 ÷ 2。看的是哪段时间有效、哪段失效，不是账户净值。"><span className="muted small">怎么算的？</span></Tooltip>}>
-          <ReactECharts option={cumulativeOption(v, palette)} style={{ height: 240 }} notMerge />
+          <Chart option={cumulativeOption(v, palette)} style={{ height: 240 }} notMerge />
         </Card>
         <Card size="small" title="概率校准（次日涨停）"
           extra={<span className="muted small">两根柱子越接近，概率越可信</span>}>
-          {v.calibration.length ? <ReactECharts option={calibrationOption(v, palette)} style={{ height: 240 }} notMerge />
+          {v.calibration.length ? <Chart option={calibrationOption(v, palette)} style={{ height: 240 }} notMerge />
             : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />}
         </Card>
       </div>

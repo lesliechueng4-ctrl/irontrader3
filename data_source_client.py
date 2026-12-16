@@ -6,16 +6,15 @@ health snapshot so unstable providers do not silently poison analysis results.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Dict, Optional
 from urllib.parse import urlparse
 import threading
 import time
 
 import requests
-
-
 from requests.adapters import HTTPAdapter
+
+from market_clock import timestamp as _market_timestamp
 
 
 @dataclass
@@ -245,7 +244,7 @@ class DataSourceClient:
             state["failures"] = max(int(state.get("failures", 0)), int(policy["max_failures"]))
             state["failure_count"] = int(state.get("failure_count", 0)) + 1
             state["last_error"] = (error or "disconnected")[:300]
-            state["last_failure_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            state["last_failure_at"] = _market_timestamp()
             state["open_until"] = max(
                 float(state.get("open_until", 0) or 0),
                 time.time() + float(policy["cooldown"]),
@@ -280,7 +279,7 @@ class DataSourceClient:
             state["open_until"] = 0
             state["last_error"] = ""
             state["success_count"] += 1
-            state["last_success_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            state["last_success_at"] = _market_timestamp()
             state["last_elapsed_ms"] = round(elapsed_ms, 1)
 
     def _record_failure(self, source: str, error: str):
@@ -290,7 +289,7 @@ class DataSourceClient:
             state["failures"] += 1
             state["failure_count"] += 1
             state["last_error"] = error
-            state["last_failure_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            state["last_failure_at"] = _market_timestamp()
             if state["failures"] >= policy["max_failures"]:
                 state["open_until"] = time.time() + policy["cooldown"]
 

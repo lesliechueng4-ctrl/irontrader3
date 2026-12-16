@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "as_of": "2026-10-21",
-  "takeaway": "AI 硬件瓶颈利润最厚但最拥挤；创新药出海基本面热、股价偏冷；商业航天最早、技术风险最大；电子发票和长护险更适合职业或经营，没有合适的上市标的。",
+  "as_of": "2026-10-27",
+  "takeaway": "AI 硬件\"价涨股跌\"：电子布、存储合约价仍在涨，燃机槽位卖到 2032 年，但费城半导体指数 10 月连跌 8 日、存储龙头利润环比见顶，拥挤风险上升；创新药前三季度对外授权约 1300 亿美元，股价仍偏冷。",
   "disclaimer": "公开资料整理，不构成投资建议；阶段、拥挤度和信号灯是基于来源的判断。",
   "directions": [
     {
@@ -129,13 +129,14 @@
       "code": null,
       "alt_listing": null,
       "why": "朱雀三号是国内首款成功入轨并实现陆地回收的运载火箭",
-      "latest": "2026-06-29 科创板 IPO 恢复审核，拟募资 75 亿元",
+      "latest": "2026-09-30 因财务资料过期“中止（财报更新）”，尚未过会（6-29 曾恢复审核，拟募资 75 亿元）",
       "risk": "尚未上市，上市前只能通过参股或供应链间接参与",
       "verified": "已核实",
       "groups": [],
       "sources": [
         "https://www.sfccn.com/2026/8-19/3OMDE1MjBfMjIxMzI3OA.html",
-        "https://stock.10jqka.com.cn/20260704/c677947846.shtml"
+        "https://stock.10jqka.com.cn/20260704/c677947846.shtml",
+        "https://finance.sina.com.cn/stock/hkstock/hkzmt/2026-10-02/doc-initvazp7485743.shtml"
       ]
     },
     {
@@ -147,7 +148,7 @@
       "code": "688102",
       "alt_listing": null,
       "why": "液体火箭发动机推力室内壁供应商，用于朱雀二号；客户含蓝箭、星际荣耀、SpaceX；规划年产 1100 套",
-      "latest": "媒体称其为朱雀三号推力室内壁独家供应商，回收复用后内壁需周期性更换（未见公司公告确认）",
+      "latest": "2026 年上半年火箭发动机推力室材料收入 3116 万元（+33.8%），占营收比例小；媒体称其为朱雀三号推力室内壁独家供应商（未见公司公告确认）",
       "risk": "2025 年股价从 1 月低点最大涨幅约 231%（截至 2025-11）",
       "verified": "部分来自媒体梳理",
       "groups": [
@@ -155,7 +156,8 @@
       ],
       "sources": [
         "https://www.cls.cn/detail/2214193",
-        "https://m.gelonghui.com/p/5361837"
+        "https://m.gelonghui.com/p/5361837",
+        "https://news.10jqka.com.cn/20260925/c680278659.shtml"
       ]
     },
     {
@@ -207,14 +209,15 @@
       "code": "688333",
       "alt_listing": null,
       "why": "国内金属 3D 打印龙头，零部件用于民用火箭推力室及控制系统",
-      "latest": "三期、四期产能扩建中",
+      "latest": "2026-10-09 公告拟投资约 10 亿元在太仓建金属增材制造基地；上半年归母净利 5114 万元（-33%）",
       "risk": "航天业务在营收中的占比未确认",
       "verified": "已核实",
       "groups": [
         "space"
       ],
       "sources": [
-        "https://www.cls.cn/detail/2214193"
+        "https://www.cls.cn/detail/2214193",
+        "https://finance.sina.com.cn/jjxw/2026-10-13/doc-iniuzzhm7185580.shtml"
       ]
     },
     {
@@ -245,7 +248,7 @@
       "code": "600276",
       "alt_listing": "01276.HK",
       "why": "2026 年上半年国内新药进展数量第一（30 款）；摩根士丹利列为首选标的",
-      "latest": "与 GSK 合作的首付款为 100% 现金，被视为高质量 BD 的样板",
+      "latest": "2026-09-29 口服 GLP-1/GIP 周制剂 HRS-1596 授权诺和诺德，首付款 3 亿美元、总额最高 26 亿美元，预计四季度交割",
       "risk": null,
       "verified": "已核实",
       "groups": [
@@ -254,7 +257,8 @@
       "sources": [
         "https://www.phirda.com/artilce_43050.html",
         "https://www.nbd.com.cn/articles/2026-02-24/4267356.html",
-        "https://www.huxiu.com/article/4827865.html"
+        "https://www.huxiu.com/article/4827865.html",
+        "https://m.jiemian.com/article/15149809.html"
       ]
     },
     {
@@ -344,14 +348,16 @@
       "code": "09926",
       "alt_listing": null,
       "why": "依沃西（PD-1/VEGF）由合作方 Summit 于 2025 年底向美国 FDA 递交上市申请",
-      "latest": "FDA 审批结果未确认",
+      "latest": "依沃西 BLA 的 FDA PDUFA 日为 2026-11-14，结果未出；阿斯利康对 Summit 20 亿美元股权投资 10-05 完成",
       "risk": null,
       "verified": "已核实",
       "groups": [
         "biotech"
       ],
       "sources": [
-        "https://www.nbd.com.cn/articles/2026-03-30/4314831.html"
+        "https://www.nbd.com.cn/articles/2026-03-30/4314831.html",
+        "https://www.targetedonc.com/view/fda-accepts-bla-for-ivonescimab-in-pretreated-egfr-mutated-nsclc",
+        "https://www.astrazeneca.com/media-centre/press-releases/2026/astrazeneca-completes-equity-investment-in-summit-therapeutics.html"
       ]
     },
     {
@@ -382,7 +388,7 @@
       "code": "603256",
       "alt_listing": null,
       "why": "2025 年极薄布和超薄布收入全球第一（市占率 20.5%），T 布全球第三",
-      "latest": "2026 年上半年营收 10.5 亿元（+90%），归母净利 3.8 亿元（+334%）",
+      "latest": "2026 年前三季度营收 19.75 亿元（+131.65%），归母净利 7.43 亿元（+435.63%）；1–9 月电子布均价 14.63 元/米（+194%）",
       "risk": "2026-06-29 收盘对应 2026 年预测 PE 约 402 倍；已递交港股上市申请",
       "verified": "已核实",
       "groups": [
@@ -390,7 +396,8 @@
       ],
       "sources": [
         "https://m.gelonghui.com/news/5302702",
-        "https://stock.10jqka.com.cn/20260702/c677896123.shtml"
+        "https://stock.10jqka.com.cn/20260702/c677896123.shtml",
+        "https://stock.10jqka.com.cn/20261023/c680997607.shtml"
       ]
     },
     {
@@ -402,15 +409,17 @@
       "code": "002080",
       "alt_listing": null,
       "why": "大陆 Low-CTE 布与二代布的三家主要玩家之一（泰山玻纤）",
-      "latest": "2026-07-27 电子布板块大涨时涨停",
-      "risk": null,
+      "latest": "定增募资 44.81 亿元投向合计 5900 万米低介电布（新股 10-21 上市）；前三季度归母净利 19.10 亿元（+29.06%）",
+      "risk": "低介电布扩产落地，几年后是新增供给",
       "verified": "来自研报摘要",
       "groups": [
         "glassfab"
       ],
       "sources": [
         "https://fxbaogao.com/detail/5368070",
-        "https://www.yicai.com/news/103294378.html"
+        "https://www.yicai.com/news/103294378.html",
+        "https://finance.jrj.com.cn/2026/10/17091558757241.shtml",
+        "https://www.cfi.net.cn/p20261023002850.html"
       ]
     },
     {
@@ -441,14 +450,15 @@
       "code": "600176",
       "alt_listing": null,
       "why": "电子布头部公司之一",
-      "latest": "2026 年 5 月起积极扩产",
+      "latest": "2026 年前三季度归母净利 53.46 亿元（+108.15%）；5 月起积极扩产",
       "risk": "龙头扩产本身就是供给将放松的信号",
       "verified": "已核实",
       "groups": [
         "glassfab"
       ],
       "sources": [
-        "https://stock.10jqka.com.cn/20260516/c676741247.shtml"
+        "https://stock.10jqka.com.cn/20260516/c676741247.shtml",
+        "https://wap.stockstar.com/detail/IG2026100900038488"
       ]
     },
     {
@@ -460,14 +470,16 @@
       "code": "GEV",
       "alt_listing": null,
       "why": "全球燃气轮机龙头",
-      "latest": "2026-07-22 业绩会：大型燃机现在下单最早 2031 年交付",
-      "risk": null,
+      "latest": "9-16：二季报后已开始出售 2032 年交付槽位；二季度末积压+槽位预订 116GW；三季报 10-28 发布",
+      "risk": "2026-10-22 股价单日跌约 11%（原因未确认）",
       "verified": "已核实",
       "groups": [
         "turbine"
       ],
       "sources": [
-        "https://www.digitaltoday.co.kr/en/view/95919/gas-turbines-emerge-as-new-ai-infrastructure-bottleneck-after-semiconductors"
+        "https://www.digitaltoday.co.kr/en/view/95919/gas-turbines-emerge-as-new-ai-infrastructure-bottleneck-after-semiconductors",
+        "https://www.gevernova.com/sites/default/files/ge-vernova-morgan-stanley-laguna-conference-2026-transcript.pdf",
+        "https://www.fool.com/investing/2026/10/24/ge-vernova-stock-fell-11-in-a-day-here-s-what-i-think-it-could-be-worth-by-2030/"
       ]
     },
     {
@@ -499,14 +511,15 @@
       "code": "002353",
       "alt_listing": null,
       "why": "斩获超 11 亿美元北美燃气轮机发电机组订单",
-      "latest": null,
+      "latest": "前三季度归母净利 18.87 亿元（+4.36%）；7 月 14.65 亿美元燃机订单已收预付款，合同负债较年初 +263%",
       "risk": "2026 年截至 5 月 13 日股价已涨约 110%",
       "verified": "已核实",
       "groups": [
         "turbine"
       ],
       "sources": [
-        "https://cj.sina.com.cn/articles/view/5925384485/1612e3125001016ja6"
+        "https://cj.sina.com.cn/articles/view/5925384485/1612e3125001016ja6",
+        "https://m.21jingji.com/article/20261022/herald/bf25483a151d5f356d463d7c021103f4.html"
       ]
     },
     {
@@ -537,7 +550,7 @@
       "code": "002028",
       "alt_listing": null,
       "why": "国内变压器出海龙头，交期 6–9 个月，远短于美国本土 2–3 年",
-      "latest": "公司证券部称北美同规格价格为国内数倍、毛利超 50%；2026-06 公告投资 4.8 亿元扩产",
+      "latest": "前三季度营收 177.62 亿元（+28.46%），归母净利 24.03 亿元（+9.66%），利润增速明显慢于营收；2026-06 公告投资 4.8 亿元扩产",
       "risk": "公司对北美市场前景表态审慎",
       "verified": "已核实",
       "groups": [
@@ -545,7 +558,8 @@
       ],
       "sources": [
         "https://www.cls.cn/detail/2399113",
-        "https://pdf.dfcfw.com/pdf/H3_AP202608181828083865_1.pdf"
+        "https://pdf.dfcfw.com/pdf/H3_AP202608181828083865_1.pdf",
+        "https://finance.eastmoney.com/a/202610233906523712.html"
       ]
     },
     {
@@ -577,7 +591,7 @@
       "code": "688676",
       "alt_listing": null,
       "why": "2026-01 与海外客户签订 6.96 亿元电力产品供货合同，在手订单饱满",
-      "latest": "布局固态变压器",
+      "latest": "在手订单 113 亿元（+62.7%），其中海外 69.81 亿元、AIDC 55.65 亿元；三季度归母净利 +9.36%",
       "risk": null,
       "verified": "已核实",
       "groups": [
@@ -585,7 +599,8 @@
       ],
       "sources": [
         "https://www.nbd.com.cn/articles/2026-01-13/4217985.html",
-        "https://www.cls.cn/detail/2250962"
+        "https://www.cls.cn/detail/2250962",
+        "https://m.21jingji.com/article/20261014/herald/1854630dedcdb863a06d2030c160c916.html"
       ]
     },
     {
@@ -617,7 +632,7 @@
       "code": "601179",
       "alt_listing": null,
       "why": "2025 年海外营收 +54%，订单饱满",
-      "latest": "2026 年一季度中标巴拉圭、加拿大、波多黎各等地变压器订单",
+      "latest": "2026 年前三季度归母净利 11.54 亿元（+22.95%），三季度 +36.88%",
       "risk": "国企身份在欧美有准入壁垒，海外毛利率低于国内",
       "verified": "已核实",
       "groups": [
@@ -625,7 +640,8 @@
       ],
       "sources": [
         "https://www.cls.cn/detail/2399113",
-        "https://paper.cnstock.com/html/2026-05/15/content_2216987.htm"
+        "https://paper.cnstock.com/html/2026-05/15/content_2216987.htm",
+        "https://m.21jingji.com/article/20261023/2063c25c5da2db662994474102ee2d6d.html"
       ]
     },
     {
@@ -638,14 +654,15 @@
       "alt_listing": null,
       "why": "国产 DRAM 龙头",
       "latest": "预计 2026 年前三季度归母净利 1310–1325 亿元（去年同期亏 52.8 亿元）；三季度环比约 +1–3%",
-      "risk": "市值约 3.06 万亿元；上市首日涨近 470%",
+      "risk": "上市首日涨近 470%；10-19 股价开盘跌近 9%，创上市以来新低",
       "verified": "已核实",
       "groups": [
         "memory"
       ],
       "sources": [
         "https://static.cninfo.com.cn/finalpage/2026-10-17/1225609860.PDF",
-        "https://www.mrjjxw.com/articles/2026-10-16/4607200.html"
+        "https://www.mrjjxw.com/articles/2026-10-16/4607200.html",
+        "https://m.21jingji.com/article/20261019/herald/217838d901f7a61ec2c44c04b20f2928.html"
       ]
     },
     {
@@ -697,7 +714,7 @@
       "code": "688008",
       "alt_listing": null,
       "why": "内存接口芯片全球龙头，DDR5 RCD 出货增加",
-      "latest": "2026 年一季度归母净利 8.47 亿元（+61%）",
+      "latest": "2026 年三季度归母净利 12.0–13.0 亿元（+153.6%~174.7%），互连类芯片收入环比约 +20.9%",
       "risk": null,
       "verified": "已核实",
       "groups": [
@@ -705,7 +722,8 @@
       ],
       "sources": [
         "https://www.yzwb.net/news/ch/202604/t20260428_347259.html",
-        "https://mtz.china.com/touzi/2026/0709/247491.html"
+        "https://mtz.china.com/touzi/2026/0709/247491.html",
+        "https://m.21jingji.com/article/20261020/herald/469ad096f1f071fc12e6e4a5531b6e07.html"
       ]
     },
     {
@@ -717,14 +735,15 @@
       "code": "001309",
       "alt_listing": null,
       "why": "企业级存储已在国内头部云服务商批量出货",
-      "latest": "预计前三季度归母净利 86.5–89.5 亿元（去年同期亏损）",
+      "latest": "预计前三季度归母净利 86.5–89.5 亿元（去年同期亏损）；三季度单季环比 -1% 至 +9%",
       "risk": null,
       "verified": "已核实",
       "groups": [
         "memory"
       ],
       "sources": [
-        "https://finance.sina.cn/2026-10-16/detail-inivmyex7489119.d.html?vt=4"
+        "https://finance.sina.cn/2026-10-16/detail-inivmyex7489119.d.html?vt=4",
+        "https://m.21jingji.com/article/20261016/herald/fbe77b74e187837d025ba69ea0826251.html"
       ]
     },
     {
@@ -796,7 +815,7 @@
       "code": "ASML",
       "alt_listing": null,
       "why": "称 2027、2028 年即使各扩产 30% 仍满足不了订单",
-      "latest": "上调 2026 年营收指引下限至 440 亿欧元",
+      "latest": "2026-10-14 三季报：营收 116.6 亿欧元，全年指引 440–450 亿欧元；研究 2028 年在 2027 年基础上再扩产",
       "risk": "中国约占今年营收的五分之一，有出口管制敞口",
       "verified": "已核实",
       "groups": [
@@ -804,7 +823,8 @@
       ],
       "sources": [
         "https://www.trendforce.com/news/?p=65274",
-        "https://thenextweb.com/news/asml-q3-capacity-2030-orders"
+        "https://thenextweb.com/news/asml-q3-capacity-2030-orders",
+        "https://www.stocktitan.net/news/ASML/asml-reports-11-7-billion-total-net-sales-and-5-0-billion-net-income-dd7ttrmk06ng.html"
       ]
     }
   ],
@@ -813,176 +833,209 @@
       "id": "S01",
       "dir": "aihw",
       "name": "电子布价格",
-      "reading": "主流 7628 电子布均价约 8.5 元/米，较 2025 年三季度低点涨约 100%；低介电二代布约 160 元/米，较年初翻倍",
-      "data_time": "2026-07 初",
+      "reading": "主流 7628 电子布 10 月时点价约 13.1 元/米（国金；另一口径 13.5–14 元/米），10 月单月再涨 1.5 元/米，2116/1080 薄布涨 2.5 元/米；二代布 10 月初约 150–170 元/米（5 月约 130 元），Q 布 230–260 元/米",
+      "data_time": "2026-10",
       "trend": "仍在上涨",
       "lamp": "green",
-      "note": "AI 服务器 PCB 层数翻几倍，单机电子布用量提升 3–5 倍；供给被织布机和电子纱双重卡住",
+      "note": "上期 7 月初约 8.5 元/米；业内称年内无大规模新产能，集中释放要到 2027 年底前；电子布板块 9 月跌超 7%，价格与股价背离",
       "sources": [
-        "https://m.gelonghui.com/p/5893471"
+        "https://pdf.dfcfw.com/pdf/H3_AP202610101830288932_1.pdf",
+        "https://m.21jingji.com/article/20261016/herald/567bd048c65e441eaea1499de007c80d.html",
+        "https://finance.sina.com.cn/tech/roll/2026-10-13/doc-iniuzuyn0381200.shtml",
+        "https://cj.sina.com.cn/articles/view/2000961721/774440b902001d1n6"
       ]
     },
     {
       "id": "S02",
       "dir": "aihw",
       "name": "高端织布机交期",
-      "reading": "丰田工业占全球高端电子布织布机八成以上，新订单交付排到 2028 年；广发测算国内织布机缺口 2026 年约 608 台、2027 年约 1050 台",
-      "data_time": "2026-07",
+      "reading": "丰田工业 2026 年 5 月起停接高端织机新单，现有订单排产到 2030 年，交付周期 18–24 个月；厚布织机国产替代率 60–70%，超薄低介电布织机国产化率接近 0",
+      "data_time": "2026-08/09",
       "trend": "缺口扩大",
       "lamp": "green",
-      "note": "这是瓶颈的瓶颈：织布机交期不缩短，高端电子布就难放量",
+      "note": "上期为交付排到 2028 年；广发测算国内织机缺口 2026 年约 608 台、2027 年约 1050 台",
       "sources": [
-        "https://news.10jqka.com.cn/20260728/c678492137.shtml"
+        "https://m.21jingji.com/article/20260818/herald/2281f0c4cf27526f4c615e1f41dcc55c.html",
+        "https://news.qq.com/rain/a/20260903A09LQA00"
       ]
     },
     {
       "id": "S03",
       "dir": "aihw",
       "name": "变压器出口",
-      "reading": "2025 年出口 646 亿元（+36%）；2026 年 1–4 月 217.7 亿元（+27%），4 月单月 +8%，单台均价同比涨约三分之一",
-      "data_time": "2026-04",
-      "trend": "量增放缓、价仍升",
+      "reading": "海关口径（财信证券）：2026 年 1–8 月变压器出口 79.50 亿美元（+28.5%），8 月单月 10.67 亿美元（+14.8%，7 月 +28.3%）；液体变压器 8 月出口同比 -2.63%",
+      "data_time": "2026-08",
+      "trend": "增速放缓",
       "lamp": "yellow",
-      "note": "业内预判高景气至少还能看 2–3 年；花旗测算 2029 年起年度供给略高于需求",
+      "note": "高基数下单月增速回落；北美 UL 认证周期拉长到 10–12 个月以上，是出海的新门槛。1–9 月数据未找到；与上期人民币口径不可直接比",
       "sources": [
-        "https://cj.sina.com.cn/articles/view/2868676035/aafc85c302001r4be",
-        "https://m.huxiu.com/article/4842841.html"
+        "https://finance.sina.com.cn/roll/2026-09-24/doc-iniswrrp0622590.shtml",
+        "https://news.qq.com/rain/a/20260921A072U000",
+        "https://m.21jingji.com/article/20261019/herald/9d67e5b648c312e1333335598c52d896.html"
       ]
     },
     {
       "id": "S04",
       "dir": "aihw",
       "name": "燃气轮机供需",
-      "reading": "截至 2025 年底全球燃机订单约 110GW，年产能只有 60–70GW；价格预计到 2027 年底升至每千瓦 600 美元",
-      "data_time": "2026-04",
+      "reading": "GE Vernova 二季度末燃机订单+槽位预订 116GW（一季度 100GW，年底目标 125GW），年产能约 20GW；西门子能源燃机积压 69GW；三菱重工大型燃机积压 35GW（去年同期 23GW）",
+      "data_time": "2026-06/07",
       "trend": "缺口仍大",
       "lamp": "green",
-      "note": "伍德麦肯兹预计 2026 年订单达到顶峰；订单见顶之后要看交期是否开始缩短",
+      "note": "三家积压都在创新高；GE Vernova 三季报 10-28 发布，届时看积压是否继续增加；西门子能源燃机订单簿 8 月报道达创纪录 1620 亿欧元",
       "sources": [
-        "https://www.cls.cn/detail/2332948"
+        "https://www.utilitydive.com/news/ge-vernova-gas-turbine-backlog-climbs-to-116-gw/826039/",
+        "https://www.utilitydive.com/news/siemens-gas-turbine-backlog-nears-70-gw-as-company-expands-manufacturing/827390/",
+        "https://www.utilitydive.com/news/mitsubishi-gas-turbine-backlog-earnings/827761/",
+        "https://www.energyintel.com/0000019f-d215-d8b9-a3df-f7ff47150000"
       ]
     },
     {
       "id": "S05",
       "dir": "aihw",
       "name": "燃机交期",
-      "reading": "GE Vernova：大型燃机现在下单最早 2031 年交付；三菱重工 2026 年 3–6 月签下的项目排到 2028–2030 年交付",
-      "data_time": "2026-07",
-      "trend": "交期仍长",
+      "reading": "GE Vernova 9-16：二季报后已开始出售 2032 年交付槽位；西门子能源称交期 3 年以上；三菱重工 3–6 月签单排到 2028–2030 年交付",
+      "data_time": "2026-09",
+      "trend": "交期继续拉长",
       "lamp": "green",
-      "note": "交期是燃机供需最直接的读数：开始缩短才说明供给追上来了",
+      "note": "上期 GE Vernova 最早 2031 年交付，现已卖到 2032 年；交期开始缩短才说明供给追上来了",
       "sources": [
-        "https://www.digitaltoday.co.kr/en/view/95919/gas-turbines-emerge-as-new-ai-infrastructure-bottleneck-after-semiconductors"
+        "https://www.gevernova.com/sites/default/files/ge-vernova-morgan-stanley-laguna-conference-2026-transcript.pdf",
+        "https://www.utilitydive.com/news/siemens-gas-turbine-backlog-nears-70-gw-as-company-expands-manufacturing/827390/",
+        "https://www.utilitydive.com/news/mitsubishi-gas-turbine-backlog-earnings/827761/"
       ]
     },
     {
       "id": "S06",
       "dir": "aihw",
       "name": "DRAM 合约价",
-      "reading": "集邦预估一般型 DRAM 合约价环比：2026 年二季度 +58–63%，三季度 +13–18%",
-      "data_time": "2026 年三季度",
-      "trend": "涨幅收窄",
+      "reading": "集邦预估一般型 DRAM 合约价环比：三季度 +13–18%，四季度 +10–15%；NAND 四季度 +15–20%。10 月 DDR4 现货价基本横盘",
+      "data_time": "2026 年四季度",
+      "trend": "涨幅继续收窄",
       "lamp": "yellow",
-      "note": "还在涨，但涨幅明显收窄；和美光的判断有分歧（见下一条）",
+      "note": "DRAM 还在涨，但涨幅连续两个季度收窄；企业级 SSD 涨幅最大；摩根大通把四季度 DRAM 合约价预期从 +3–8% 上调到 +10–15%",
       "sources": [
-        "https://news.10jqka.com.cn/20260706/c677958816.shtml",
-        "https://www.36kr.com/p/3804471429046277"
+        "https://www.trendforce.com/presscenter/news/20260930-13258.html",
+        "https://www.trendforce.com/news/2026/10/21/insights-memory-spot-price-update-ddr5-supply-tight-ddr4-trading-subdued-despite-0-84-gain-in-mainstream-prices/",
+        "https://www.mt.co.kr/article/2026101913371799572"
       ]
     },
     {
       "id": "S07",
       "dir": "aihw",
       "name": "存储原厂口径",
-      "reading": "美光：2027、2028 年供需比 2026 年更紧，看不到恢复平衡的时间点；集邦则预计 NAND 紧缺 2027 年下半年改善",
-      "data_time": "2026-10 报道",
-      "trend": "信号分歧",
+      "reading": "美光 9-30：2027、2028 年供需比 2026 年明显更紧，看不到恢复平衡的时间，下季营收指引 615 亿美元；三星三季度初步营业利润约 107.4 万亿韩元（创纪录）；据路透，三星与美光都预计存储供应紧张持续到 2028 年",
+      "data_time": "2026-10",
+      "trend": "原厂看紧、价格涨幅收窄",
       "lamp": "yellow",
-      "note": "原厂说更紧、研究机构说会缓解，要看后续合约价走向",
+      "note": "原厂口径更紧，但合约价涨幅在收窄；三星完整三季报与 SK 海力士三季报 10-29 发布",
       "sources": [
-        "https://www.videogameschronicle.com/news/memory-maker-warns-shortages-will-get-worse-in-2027-as-ceo-celebrates-much-higher-prices/",
-        "https://www.webull.com/news/15263956714857472"
+        "https://www.globenewswire.com/news-release/2026/09/30/3372366/14450/en/micron-technology-inc-reports-record-fiscal-fourth-quarter-and-full-year-2026-results.html",
+        "https://news.samsung.com/global/samsung-electronics-announces-earnings-guidance-for-third-quarter-2026",
+        "https://trendforce.com/news/2026/10/08/news-samsung-sees-3q26-operating-profit-soaring-783-to-record-krw-107-4-trillion-on-hbm4-memory-price-gains"
       ]
     },
     {
       "id": "S08",
       "dir": "aihw",
       "name": "存储龙头利润环比",
-      "reading": "长鑫科技预计三季度归母净利 534–549 亿元，环比仅 +1–3%；江波龙称三季度涨价对利润的边际贡献显著趋缓",
+      "reading": "长鑫科技三季度净利环比约 +1–3.9%；德明利三季度净利环比 -1% 至 +9%；江波龙称涨价对利润的边际贡献显著趋缓；长鑫 10-19 股价跌近 9% 创上市新低",
       "data_time": "2026 年三季度",
-      "trend": "增速见顶迹象",
+      "trend": "利润环比见顶",
       "lamp": "yellow",
-      "note": "价格还在涨，但利润弹性在变小",
+      "note": "价格还在涨，但利润弹性明显变小，市场已在交易见顶",
       "sources": [
-        "https://www.cls.cn/detail/2507247",
-        "https://m.rccaijing.com/news-7516657513946347087.html"
+        "https://finance.sina.com.cn/tech/roll/2026-10-16/doc-inivmtxi8441607.shtml",
+        "https://m.21jingji.com/article/20261016/herald/fbe77b74e187837d025ba69ea0826251.html",
+        "https://m.21jingji.com/article/20261019/herald/217838d901f7a61ec2c44c04b20f2928.html"
       ]
     },
     {
       "id": "S09",
       "dir": "aihw",
       "name": "光刻机产能",
-      "reading": "ASML：即使 2027、2028 年各扩产 30%，仍满足不了订单；已有客户预订到 2029–2030 年",
+      "reading": "ASML 10-14 三季报：2026 年营收指引 440–450 亿欧元；2027–28 年计划供给仍无法完全满足需求，部分客户有意下 2029–2030 年订单；在 2027 年扩产 30% 基础上研究 2028 年再扩产",
       "data_time": "2026-10",
       "trend": "仍在收紧",
       "lamp": "green",
       "note": "设备满单说明晶圆厂还在扩产，这些产能几年后就是新增供给",
       "sources": [
-        "https://www.trendforce.com/news/?p=65274"
+        "https://www.stocktitan.net/news/ASML/asml-reports-11-7-billion-total-net-sales-and-5-0-billion-net-income-dd7ttrmk06ng.html"
+      ]
+    },
+    {
+      "id": "S27",
+      "dir": "aihw",
+      "name": "设备支出（WFE）",
+      "reading": "泛林三季度营收 82.2 亿美元（+54%），存储系统收入约 +120%；其预计 2026 年全球晶圆设备支出约 1500 亿美元、2027 年超过 2000 亿美元（5 月时预计 2026 年约 1400 亿）",
+      "data_time": "2026-10",
+      "trend": "仍在扩张",
+      "lamp": "green",
+      "note": "设备商口径继续上调；部分零部件短缺可能推迟交付。这些扩产几年后会变成存储新增供给",
+      "sources": [
+        "https://www.xtb.com/int/market-analysis/news-and-research/lam-research-strong-numbers-limited-upside-surprise",
+        "https://www.tikr.com/zh/blog/lam-research-stock-posts-third-straight-record-quarter-as-wfe-outlook-rises-to-140b"
       ]
     },
     {
       "id": "S10",
       "dir": "aihw",
       "name": "芯片股波动",
-      "reading": "2026-06-05 费城半导体指数单日跌 10.3%，美股芯片股市值蒸发约 1.3 万亿美元；7 月又有多轮抛售",
-      "data_time": "2026-06/07",
+      "reading": "费城半导体指数 10 月连跌 8 个交易日、当周跌 11.5%，约 2 万亿美元市值蒸发（10-07 至 10-16 累计 -15.7%，2008 年以来最长连跌，同期存储股平均 -20.6%）；10-19 较 6 月高点低 22.7%；10-22 单日再跌超 6%",
+      "data_time": "2026-10",
       "trend": "拥挤",
       "lamp": "red",
-      "note": "基本面没变时出现巨震，说明预期已经很满",
+      "note": "年内第 5 次 ≥10% 回调；诱因含 AI 支出担忧、利率预期和存储竞争",
       "sources": [
-        "https://www.nst.com.my/amp/business/corporate/2026/06/1456534/chip-slump-erases-us13-trillion-stock-market-value",
-        "https://www.nst.com.my/amp/business/corporate/2026/07/1483229/nasdaq-sinks-ai-worries-hit-chipmakers"
+        "https://www.inc.com/phil-rosen/stock-market-chip-stocks-nasdaq-100-etfs-investors/91422573",
+        "https://stocktwits.com/news-articles/markets/equity/semiconductor-stocks-sox-losing-streak-2-trillion-ai-selloff/cZxKaOoRBsy",
+        "https://www.tradingkey.com/analysis/stocks/us-stocks/262232787-us-stocks-plunge-nasdaq-what-reasons-prices-to-drop-tradingkey",
+        "https://www.techi.com/chip-stocks-eighth-straight-day-longest-since-2008/"
       ]
     },
     {
       "id": "S11",
       "dir": "aihw",
       "name": "云厂资本开支",
-      "reading": "谷歌、亚马逊、微软、Meta 2026 年资本开支计划合计约 7250 亿美元，同比 +77%，其后多家又上调",
-      "data_time": "2026-10 报道",
+      "reading": "2026 年资本开支最新指引：Meta 1350–1450 亿美元（10-21 收窄）、Alphabet 1950–2050 亿、亚马逊约 2200 亿、微软日历年约 1750 亿（会计口径调整后），中值合计约 7350 亿美元",
+      "data_time": "2026-10",
       "trend": "仍在扩张",
       "lamp": "green",
-      "note": "这是所有 AI 硬件瓶颈的总闸门；它一转向，各环节会一起受冲击",
+      "note": "亚马逊称 2027 年产能仍不足；Alphabet、微软、亚马逊三季报 10 月底发布。它一转向，各环节会一起受冲击",
       "sources": [
-        "https://www.tweaktown.com/rss/click/news/114104/?c=news-mf"
+        "https://investor.atmeta.com/investor-news/press-release-details/2026/Meta-Reports-Third-Quarter-2026-Results/default.aspx",
+        "https://w.media/ai-infrastructure-demand-pushes-alphabets-2026-capex-guidance-to-us-205-billion/",
+        "https://fortune.com/2026/07/30/andy-jassy-amazon-capex-demand-aws-pga-tour/",
+        "https://www.thestar.com.my/business/business-news/2026/07/31/microsoft-sees-strong-cash-flow-lower-capex"
       ]
     },
     {
       "id": "S12",
       "dir": "biotech",
       "name": "对外授权总额",
-      "reading": "2025 年约 1357 亿美元；2026 年上半年 81 笔、约 1100 亿美元，已达去年全年八成",
-      "data_time": "2026 年上半年",
+      "reading": "发改委 10-20：前三季度创新药对外授权约 1300 亿美元，接近 2025 年全年；药监局口径总额突破 1200 亿美元、首付款超 100 亿美元。10 月翰森—罗氏 ADC 合作总额超 155 亿美元（首付 4 亿美元）",
+      "data_time": "2026 年前三季度",
       "trend": "继续创纪录",
       "lamp": "green",
-      "note": "上半年全球前十大 BD 中，有 8 笔的卖方是中国药企",
+      "note": "上期上半年约 1100 亿美元；首付款约占总额一成，里程碑仍需打折看",
       "sources": [
-        "https://www.mrjjxw.com/articles/2026-09-14/4581323.html",
-        "https://www.itiger.com/news/1199302250"
+        "https://www.fx168news.com/article/1104894",
+        "https://m.21jingji.com/article/20261021/herald/81ddf59dd26a244d9b93caad2414a373.html",
+        "https://cj.sina.com.cn/articles/view/2868676035/aafc85c302001yrke"
       ]
     },
     {
       "id": "S13",
       "dir": "biotech",
       "name": "股价温度",
-      "reading": "2025 年 9 月起板块明显回调，个股最大跌幅接近腰斩；2026 年以来板块整体回落，BD 未反映到股价",
-      "data_time": "2026 年中",
+      "reading": "万得创新药概念指数下半年以来涨约 1%（截至 10-16），板块总市值超 2.6 万亿元；恒生生物科技指数年内涨 6.2%",
+      "data_time": "2026-10 中",
       "trend": "偏冷",
       "lamp": "yellow",
-      "note": "基本面热、股价冷，说明拥挤度低，也可能是市场在质疑 BD 的含金量",
+      "note": "BD 金额继续创纪录，股价只是小幅跑赢大盘；近一个月区间涨跌幅未确认",
       "sources": [
-        "https://www.huxiu.com/article/4827865.html",
-        "https://m.gelonghui.com/p/5320440"
+        "https://stock.10jqka.com.cn/20261017/c680800426.shtml",
+        "https://m.21jingji.com/article/20261021/herald/18462db023f2c9ad556dc8a423e46423.html"
       ]
     },
     {
@@ -993,7 +1046,7 @@
       "data_time": "2026",
       "trend": "需求确定",
       "lamp": "green",
-      "note": "这就是付钱方的来源：大药企必须买管线补缺口",
+      "note": "这就是付钱方的来源：大药企必须买管线补缺口。本月无新数据",
       "sources": [
         "https://www.scmp.com/business/china-business/article/3337038/patent-cliffhanger-will-china-biotech-throw-big-pharma-lifeline"
       ]
@@ -1006,7 +1059,7 @@
       "data_time": "2026-09 报道",
       "trend": "风险",
       "lamp": "red",
-      "note": "BD 总额要打折看，首付款和现金占比更关键",
+      "note": "BD 总额要打折看，首付款和现金占比更关键。本月无新数据",
       "sources": [
         "https://www.mrjjxw.com/articles/2026-09-14/4581323.html"
       ]
@@ -1015,14 +1068,15 @@
       "id": "S16",
       "dir": "space",
       "name": "发射次数",
-      "reading": "2026 年上半年全国航天发射 44 次（商业 30 次）；蓝箭航天高管测算年均需要约 300 发；2026 年全年有望首次突破 100 次",
-      "data_time": "2026 年上半年",
+      "reading": "2026 年前三季度全国火箭发射 70 次（去年同期 59 次，+19%），9 月 10 次；前三季度发射卫星 372 颗（+37.8%）；全年破百需四季度月均约 10 次",
+      "data_time": "2026 年前三季度",
       "trend": "缺口巨大",
       "lamp": "green",
-      "note": "运力是整条链的瓶颈，发射次数是最直接的读数",
+      "note": "商业发射次数本月未找到；蓝箭高管测算年均需要约 300 发",
       "sources": [
-        "https://m.huxiu.com/article/4892674.html?type=text",
-        "https://cbgc.scol.com.cn/news/7953655"
+        "https://finance.sina.com.cn/tech/roll/2026-10-23/doc-iniwcnuz5176279.shtml",
+        "https://m.dzplus.dzng.com/share/general/0/NEWS3730760NNONOGONUKTGT",
+        "https://www.21jingji.com/article/20261021/herald/7fc728d01f7aa04eff968c6f7031a6df.html"
       ]
     },
     {
@@ -1033,7 +1087,7 @@
       "data_time": "2026-09",
       "trend": "火箭端稀缺",
       "lamp": "green",
-      "note": "卫星端产能充裕，稀缺在运力和发射工位",
+      "note": "卫星端产能充裕，稀缺在运力和发射工位。本月无新数据",
       "sources": [
         "https://m.huxiu.com/article/4892674.html?type=text"
       ]
@@ -1042,92 +1096,101 @@
       "id": "S18",
       "dir": "space",
       "name": "可回收火箭",
-      "reading": "朱雀三号 2026-08-19 一子级陆地回收成功，成为国内首款成功入轨并实现陆地回收的运载火箭",
-      "data_time": "2026-08",
-      "trend": "技术突破",
+      "reading": "朱雀三号 8-19 回收后尚未见复飞；长征十二号甲 10 月排期一级回收验证（结果未确认）；天龙三号 9-11 公布首飞失利归零结果，计划四季度复飞；长征十号乙计划四季度首次复用",
+      "data_time": "2026-10",
+      "trend": "等待复飞",
       "lamp": "green",
-      "note": "复用跑通后，下一个要看的是复飞频次和单次发射成本",
+      "note": "复用跑通后，要看复飞频次和单次发射成本；四季度密集验证",
       "sources": [
-        "https://www.sfccn.com/2026/8-19/3OMDE1MjBfMjIxMzI3OA.html"
+        "https://www.news.cn/politics/20260819/1a901f63eb2c43fd9793eaf6849bce47/c.html",
+        "https://news.qq.com/rain/a/20261010A050TU00",
+        "https://news.qq.com/rain/a/20260914A0BZYP00"
       ]
     },
     {
       "id": "S19",
       "dir": "space",
       "name": "民营火箭 IPO",
-      "reading": "蓝箭航天 2026-06-29 科创板恢复审核（拟募资 75 亿元）；中科宇航 3 月获受理；天兵科技、星际荣耀在辅导",
-      "data_time": "2026-07",
-      "trend": "推进中",
-      "lamp": "green",
-      "note": "整箭公司上市后，才有直接买火箭本身的标的",
+      "reading": "2026-09-30 蓝箭航天、中科宇航科创板 IPO 因财务资料过期变为“中止（财报更新）”，尚未过会；天兵科技、星际荣耀进度未确认",
+      "data_time": "2026-09",
+      "trend": "暂停待补材料",
+      "lamp": "yellow",
+      "note": "属于程序性中止，补交财报后可恢复；整箭公司上市前仍无直接标的",
       "sources": [
-        "https://stock.10jqka.com.cn/20260704/c677947846.shtml"
+        "https://finance.sina.com.cn/stock/hkstock/hkzmt/2026-10-02/doc-initvazp7485743.shtml"
       ]
     },
     {
       "id": "S20",
       "dir": "space",
       "name": "板块温度",
-      "reading": "A 股商业航天板块 2025 年底一轮急涨后，2026 年截至 6 月 12 日下跌 13.73%",
-      "data_time": "2026-06",
-      "trend": "降温",
+      "reading": "截至 9 月商业航天概念股 A 股市值约 1.02 万亿元；10 月中旬航天、卫星指数有单日大涨（10-16 航空航天指数涨 5.19%），近一个月区间涨跌幅未确认",
+      "data_time": "2026-10",
+      "trend": "有回暖迹象",
       "lamp": "yellow",
-      "note": "概念热度已退一轮，后面更看业绩兑现",
+      "note": "上期为截至 6-12 年内跌 13.73%；回暖幅度未确认",
       "sources": [
-        "https://www.yicai.com/vip/news/103227865.html"
+        "https://finance.eastmoney.com/a/202610063888767230.html",
+        "https://k.sina.com.cn/article_7857201856_1d45362c001908r8zg.html"
       ]
     },
     {
       "id": "S21",
       "dir": "einvoice",
       "name": "强制时间表",
-      "reading": "比利时 2026-01-01、波兰 2026 年 2 月和 4 月（2027-01-01 起罚款）、法国 2026-09-01、德国 2027–28 年陆续强制 B2B 电子发票",
-      "data_time": "2026-07",
-      "trend": "陆续生效",
+      "reading": "法国 2026-09-01 如期强制（DGFiP 称年内不罚款）；德国 10-15 函确认 2027/2028 不变；西班牙定为 2027-10-06（营收超 800 万欧元）和 2028-10-06；波兰拟把罚款推迟到 2028-01-01（草案）；希腊第二阶段延至 2026-11-02",
+      "data_time": "2026-10",
+      "trend": "陆续生效、罚款后延",
       "lamp": "green",
-      "note": "截止日和罚款逼着企业掏钱；懂税又懂系统的实施人才是否稀缺，未确认",
+      "note": "截止日照常推进，但多国放宽罚款期；懂税又懂系统的实施人才是否稀缺，未确认；Vertex 10-08 汇总亦称波兰 KSeF 罚款暂停至 2027 年底",
       "sources": [
-        "https://beancount.io/blog/2026/07/09/e-invoicing-2026-mandates-us-exporters-saas-sellers-guide",
-        "https://www.truecommerce.com/blog/e-invoicing-in-poland-your-guide-to-the-ksef-mandate/"
+        "https://sovos.com/blog/vat/frances-e-invoicing-mandate-goes-live-what-businesses-need-to-know/",
+        "https://www.ad-hoc-news.de/wirtschaft/e-rechnung-bmf-haelt-an-pflicht-ab-2027-fuer-firmen-ueber-800-000-euro-fest/70356898",
+        "https://www.fedeto.es/wp-content/uploads/2026/10/Fedeto_RETRASO_VERIFACTU_OCTUBRE_26.pdf",
+        "https://ksiegowosc.infor.pl/wiadomosci/7657331,ministerstwo-finansow-nie-bedziemy-karac-za-bledy-w-ksef-do-konca-2027-roku.html",
+        "https://www.e-nomothesia.gr/kat-oikonomia/koine-upourgike-apophase-a1197-2026.html",
+        "https://www.vertexinc.com/en-gb/resources/resources-library/global-e-invoicing-compliance-update-september-2026"
       ]
     },
     {
       "id": "S22",
       "dir": "ltc",
       "name": "制度进度",
-      "reading": "中办、国办 2026-03-25 发文，长护险从试点转向全国推行，2028 年底基本全覆盖",
-      "data_time": "2026-03",
-      "trend": "推进中",
+      "reading": "3-25 中办国办发文全国推行（2028 年底基本全覆盖）；8-26 国家医保局出台支付管理指导意见（评估按人次、护理按时长付费）；9-23 发布服务管理文书（36 项服务）",
+      "data_time": "2026-09",
+      "trend": "配套落地中",
       "lamp": "green",
-      "note": "相当于给失能照护装上了付款方",
+      "note": "付款规则开始成型；上海 10 月就本市实施方案征求意见",
       "sources": [
-        "https://www.news.cn/politics/zywj/20260325/71e216ae767b487491ba1d9dbf9cf57d/c.html"
+        "https://www.news.cn/20260826/c10dc262d900477faa8d69d3510e65c9/c.html",
+        "https://www.nhsa.gov.cn/art/2026/9/23/art_14_22321.html",
+        "https://ybj.sh.gov.cn/gsgg/20261010/c746887e8d36471b92cc00d5112fcd5b.html"
       ]
     },
     {
       "id": "S23",
       "dir": "ltc",
       "name": "参保扩面",
-      "reading": "参保超 3.2 亿人，2026 年底将拓展至 247 个统筹地区",
+      "reading": "9-04 国新办：参保超 3.2 亿人，121 个统筹地区已建立制度、22 个省份出台省级方案，年底拓展至 247 个；累计逾 460 万重度失能人员享受待遇",
       "data_time": "2026-09",
       "trend": "扩面中",
       "lamp": "green",
       "note": "覆盖人群正从职工向城乡居民延伸",
       "sources": [
-        "https://m.voc.com.cn/xhn/news/202609/33668970.html"
+        "https://finance.sina.com.cn/jjxw/2026-09-04/doc-iniqrpqw4062994.shtml"
       ]
     },
     {
       "id": "S24",
       "dir": "ltc",
       "name": "服务供给",
-      "reading": "全国定点长护服务机构 1.2 万家、从业约 37 万人；长期照护师超过 1 万人",
-      "data_time": "2026-03",
+      "reading": "2025 年底定点长护服务机构 1.3 万家、护理服务人员 40.28 万人（统计公报）；长期照护师超过 1 万人",
+      "data_time": "2025 年底",
       "trend": "缺口大",
       "lamp": "green",
       "note": "业内称护理员缺口以百万计",
       "sources": [
-        "https://www.news.cn/20260330/525fcc6bb03a485c83201369363d17a7/c.html",
+        "https://www.nhsa.gov.cn/art/2026/7/16/art_7_21451.html",
         "https://www.sfccn.com/2026/4-14/4OMDE0MDZfMjEyOTc4OA.html"
       ]
     },
@@ -1139,22 +1202,24 @@
       "data_time": "2026-04",
       "trend": "付款偏薄",
       "lamp": "red",
-      "note": "付款不够厚，照护服务很难像当年房地产那样捡钱",
+      "note": "付款不够厚，照护服务很难像当年房地产那样捡钱；8 月支付指导意见规定年度基金最高支付限额不超过上年城乡居民人均可支配收入的 50%（据转载报道）。待遇水平本月无新数据",
       "sources": [
-        "https://www.sfccn.com/2026/4-14/4OMDE0MDZfMjEyOTc4OA.html"
+        "https://www.sfccn.com/2026/4-14/4OMDE0MDZfMjEyOTc4OA.html",
+        "https://finance.sina.com.cn/wm/2026-09-06/doc-iniqxchu6243524.shtml"
       ]
     },
     {
       "id": "S26",
       "dir": "ltc",
       "name": "支付扩围",
-      "reading": "国家医保局表示将研究把长期护理相关的智能化服务和辅助器具纳入支付范围",
-      "data_time": "2026-03",
-      "trend": "研究中",
+      "reading": "国家层面仍在探索把智能化服务、支持性辅具按定额或按项目付费，无时间表；南京 2026-01-01 起把护理床、轮椅租赁和防褥疮床垫等购买纳入，基金支付 85%、年限 5000 元",
+      "data_time": "2026-09",
+      "trend": "地方先行",
       "lamp": "yellow",
-      "note": "一旦落地，辅具和智能照护就多了一个付款方；目前尚未落地",
+      "note": "国家层面尚未落地；地方已有辅具支付样本",
       "sources": [
-        "https://www.news.cn/20260330/525fcc6bb03a485c83201369363d17a7/c.html"
+        "https://finance.sina.com.cn/wm/2026-09-06/doc-iniqxchu6243524.shtml",
+        "https://ybj.nanjing.gov.cn/gkml/202606/t20260626_5866990.html"
       ]
     }
   ]

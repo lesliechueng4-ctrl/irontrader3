@@ -8,11 +8,12 @@ import akshare as ak
 import pandas as pd
 import requests
 import time
-from datetime import datetime, timedelta
 from threading import Lock
 from typing import Dict, List, Optional, Tuple
 from data_fetcher import DataFetcher
 from logger_config import get_logger
+from market_clock import now as _market_now
+from market_clock import timestamp as _market_timestamp
 
 logger = get_logger(__name__)
 
@@ -120,7 +121,7 @@ class MarketSentimentAnalyzer:
     def _get_limit_down_count(self) -> int:
         """获取跌停家数"""
         try:
-            today = datetime.now().strftime('%Y%m%d')
+            today = _market_now().strftime('%Y%m%d')
             df = ak.stock_zt_pool_dtgc_em(date=today)
             if df is not None and not df.empty:
                 return len(df)
@@ -133,8 +134,8 @@ class MarketSentimentAnalyzer:
             params = {
                 'ut': '7eea3edcaed734bea9cb3e88e0ac48fc',
                 'dpt': 'wz.ztzt',
-                'Ession': today if 'today' in dir() else datetime.now().strftime('%Y%m%d'),
-                'date': datetime.now().strftime('%Y%m%d'),
+                'Ession': today if 'today' in dir() else _market_now().strftime('%Y%m%d'),
+                'date': _market_now().strftime('%Y%m%d'),
             }
             resp = requests.get(url, params=params, timeout=5, 
                               proxies={'http': None, 'https': None})
@@ -178,7 +179,7 @@ class MarketSentimentAnalyzer:
                     value = None
                 source = 'sina'
             if value is not None:
-                as_of = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                as_of = _market_timestamp()
                 _BREADTH_CACHE.update(at=now, value=value, source=source, stale=False, as_of=as_of)
                 self._remember_breadth(value, source, as_of)
                 self.breadth_meta = {'source': source, 'stale': False, 'cached': False, 'as_of': as_of}
@@ -260,7 +261,7 @@ class MarketSentimentAnalyzer:
     def _get_prev_zt_performance(self) -> float:
         """获取昨日涨停股今日平均表现"""
         try:
-            today = datetime.now().strftime('%Y%m%d')
+            today = _market_now().strftime('%Y%m%d')
             df = ak.stock_zt_pool_previous_em(date=today)
             if df is not None and not df.empty:
                 # 查找涨跌幅列
@@ -290,7 +291,7 @@ class MarketSentimentAnalyzer:
 
         # 尝试获取曾涨停数据
         try:
-            today = datetime.now().strftime('%Y%m%d')
+            today = _market_now().strftime('%Y%m%d')
             df = ak.stock_zt_pool_zbgc_em(date=today)
             if df is not None and not df.empty:
                 burst_count = len(df)

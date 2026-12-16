@@ -12,19 +12,13 @@ import threading
 import time
 import urllib.request
 
-# ── 代理修复 ──────────────────────────────────────────────────
-# 清除环境变量代理
-for _proxy_key in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY",
-                   "all_proxy", "ALL_PROXY", "no_proxy", "NO_PROXY"):
-    os.environ.pop(_proxy_key, None)
-# Windows注册表代理无法被env清理，直接monkey-patch让requests看不到任何代理
-urllib.request.getproxies = lambda: {}
-try:
-    import urllib.request as _ur
-    _ur.getproxies_environment = lambda: {}
-    _ur.getproxies_registry = lambda: {}
-except Exception:
-    pass
+# ── 代理 ──────────────────────────────────────────────────────
+# 国内行情域名直连，境外照旧走系统代理（见 net_policy.py）。
+# 以前这里会清空进程里的全部代理变量并把 urllib 的代理查询换成空函数：服务进程一旦导入本模块，
+# 所有请求（含境外）都不再走代理，而导入前后行为不同，排查网络问题时很难对上号。
+from net_policy import apply_domestic_direct
+
+apply_domestic_direct()
 
 # Windows GBK终端兼容：强制UTF-8输出，避免emoji编码错误
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -116,8 +110,9 @@ CONFIG = {
 
 def _stock_pool_cache_key():
     """模块内股票池缓存键；过滤配置变化时不会误用旧列表。"""
+    from market_clock import now as market_now
     return (
-        datetime.now().date().isoformat(),
+        market_now().date().isoformat(),
         bool(CONFIG["exclude_st"]),
         bool(CONFIG["exclude_kechuang"]),
         bool(CONFIG["exclude_chuangye"]),
@@ -542,8 +537,11 @@ def _sina_symbol(code):
 
 def get_stock_history(code):
     """获取单只股票历史数据：批量缓存 → 新浪 → 东方财富 → 近期缓存。"""
-    end_date = datetime.today().strftime("%Y%m%d")
-    start_date = (datetime.today() - timedelta(days=CONFIG["history_days"] + 60)).strftime("%Y%m%d")
+    from market_clock import now as market_now
+
+    today_bj = market_now()
+    end_date = today_bj.strftime("%Y%m%d")
+    start_date = (today_bj - timedelta(days=CONFIG["history_days"] + 60)).strftime("%Y%m%d")
     cfg = _history_scan_config()
     saw_short_history = False
 

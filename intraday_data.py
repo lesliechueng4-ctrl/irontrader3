@@ -1,7 +1,6 @@
 import json
 import time
 from typing import Optional, Dict, Tuple, Any
-from datetime import datetime
 import pandas as pd
 import akshare as ak
 
@@ -29,25 +28,14 @@ class IntradayDataFetcher:
         self._cache[key] = (time.time() + ttl, value)
 
     def _is_trading_time(self) -> bool:
-        """Returns True if current time is within trading hours (9:15-11:30, 13:00-15:05)"""
-        now = datetime.now()
-        # Ensure it's a weekday (0-4 are Monday-Friday)
+        """A 股连续交易时段（北京时间 9:15–15:05，含午休）。午休也保持短缓存，下午开盘不用等。"""
+        from market_clock import now as market_now
+
+        now = market_now()
         if now.weekday() > 4:
             return False
-            
-        current_time = now.time()
-        
-        # 9:15 to 11:30
-        morning_start = datetime.strptime("09:15:00", "%H:%M:%S").time()
-        morning_end = datetime.strptime("11:30:00", "%H:%M:%S").time()
-        
-        # 13:00 to 15:05
-        afternoon_start = datetime.strptime("13:00:00", "%H:%M:%S").time()
-        afternoon_end = datetime.strptime("15:05:00", "%H:%M:%S").time()
-        
-        if (morning_start <= current_time <= morning_end) or (afternoon_start <= current_time <= afternoon_end):
-            return True
-        return False
+        minutes = now.hour * 60 + now.minute
+        return 9 * 60 + 15 <= minutes <= 15 * 60 + 5
 
     def get_minute_klines(self, code: str, scale: int = 5, datalen: int = 48) -> Optional[pd.DataFrame]:
         cache_key = f'intraday_kline_{code}_{scale}'

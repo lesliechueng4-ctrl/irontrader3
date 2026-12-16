@@ -22,6 +22,9 @@ FILE_FORMAT = "%(asctime)s - %(levelname)s - %(name)s - %(funcName)s:%(lineno)d 
 # 单个滚动日志文件。旧实现把“进程启动日”写进文件名，却不会在跨日时切换，
 # 长时间运行后单文件可增长到数百 MB。
 LOG_FILE = LOG_DIR / "irontrader.log"
+# pytest 下不写 irontrader.log：否则测试里的假数据（“股票名单已更新：2 只”、虚构日期的作战台）会混进线上日志，
+# 而且和正在运行的服务抢同一个滚动文件（Windows 上滚动时会报文件被占用）。
+_FILE_LOG_DISABLED = "pytest" in sys.modules and not os.getenv("IRONTRADER_TEST_FILE_LOG")
 LOG_MAX_BYTES = int(os.getenv("LOG_MAX_BYTES", str(20 * 1024 * 1024)))
 LOG_BACKUP_COUNT = int(os.getenv("LOG_BACKUP_COUNT", "10"))
 LOG_REPEAT_WINDOW_SEC = float(os.getenv("LOG_REPEAT_WINDOW_SEC", "60"))
@@ -72,6 +75,8 @@ def _shared_handlers(level):
         console_level = os.getenv("IRONTRADER_CONSOLE_LOG_LEVEL", "").upper()
         _CONSOLE_HANDLER.setLevel(getattr(logging, console_level, level) if console_level else level)
 
+        if _FILE_HANDLER is None and _FILE_LOG_DISABLED:
+            _FILE_HANDLER = logging.NullHandler()
         if _FILE_HANDLER is None:
             _FILE_HANDLER = RotatingFileHandler(
                 LOG_FILE,

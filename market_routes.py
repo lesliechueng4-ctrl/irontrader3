@@ -2,18 +2,27 @@
 IronTrader Market, Decision, Emotion, Ladder & Today Workbench Routes
 """
 
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from copy import deepcopy
 from datetime import datetime, time as datetime_time
-from threading import Lock
+import json
+import os
+from pathlib import Path
+import sys
+import threading
+from threading import Lock, Thread
 from zoneinfo import ZoneInfo
 from flask import Blueprint, jsonify, request
 from constants import APILimitConstants
 from exceptions import raise_if_invalid_stock_code
 from logger_config import get_logger
+from market_clock import snapshot_is_final
 from research_conclusion import build_final_conclusion
 from single_flight_cache import SingleFlightCache, SwrCache
 from api_response import fail, ok
 from news_weighting import apply_dragon_news
+import workbench_service as _workbench_service
 from workbench_service import (
     apply_candidate_risk_precheck,
     build_execution_context,
@@ -125,8 +134,30 @@ def dragon_ladder():
 # ===== 今日作战台 (Today Workbench) =====
 _SHANGHAI_TZ = ZoneInfo('Asia/Shanghai')
 _TODAY_WORKBENCH_CACHE_TTL = 180
+_TODAY_WORKBENCH_DISK_STALE_MAX = 1800  # 盘中最多先用 30 分钟内的落盘快照顶上，后台单飞刷新
 _TODAY_WORKBENCH_RISK_LOCK = Lock()
 _TODAY_WORKBENCH_PHASE_RETRY_LIMIT = 2
+_WORKBENCH_PHASES = (
+    'review_preopen',
+    'live_am',
+    'review_lunch',
+    'live_pm',
+    'review_closed',
+)
+_SESSION_BLOCKERS = frozenset({
+    '非A股交易时段',
+    '非A股工作日',
+    '非A股交易日',
+    '交易日待确认',
+})
+_ORIG_WS_TRADING_DAY_CHECKER = _workbench_service._default_trading_day_checker
+_AUTO_DISK_CACHE = object()
+# _AUTO_DISK_CACHE：生产走 cache/today_workbench.json（pytest 下默认禁用防串盘）；
+# Path / str：显式指定落盘文件（如测试 tmp_path）；None：禁用落盘。
+_WORKBENCH_DISK_CACHE_PATH = _AUTO_DISK_CACHE
+_WORKBENCH_BG_REFRESH_LOCK = Lock()
+_WORKBENCH_BG_REFRESHING = False
+_WORKBENCH_BG_THREAD = None
 # 按交易阶段分 key 缓存（最多保留 12 个阶段）；值是 (结果, 构建完成时的阶段 key)，
 # 只有构建前后阶段一致的结果才会写入缓存。
 _TODAY_WORKBENCH = SingleFlightCache(
@@ -136,12 +167,19 @@ _TODAY_WORKBENCH = SingleFlightCache(
 )
 
 
-def _today_workbench_session_key(now=None):
-    current = now or datetime.now(_SHANGHAI_TZ)
+def _workbench_now():
+    return datetime.now(_SHANGHAI_TZ)
+
+
+def _coerce_shanghai_dt(value=None):
+    current = value if value is not None else _workbench_now()
     if current.tzinfo is None:
-        current = current.replace(tzinfo=_SHANGHAI_TZ)
-    else:
-        current = current.astimezone(_SHANGHAI_TZ)
+        return current.replace(tzinfo=_SHANGHAI_TZ)
+    return current.astimezone(_SHANGHAI_TZ)
+
+
+def _today_workbench_session_key(now=None):
+    current = _coerce_shanghai_dt(now)
 
     clock = current.time().replace(tzinfo=None)
     if current.weekday() >= 5:
@@ -166,6 +204,411 @@ def _get_today_workbench_cache(cache_key, now=None):
 
 def _set_today_workbench_cache(cache_key, data, now=None):
     _TODAY_WORKBENCH.set(cache_key, (data, cache_key), now=now)
+
+
+def _workbench_disk_cache_path():
+    if _WORKBENCH_DISK_CACHE_PATH is None:
+        return None
+    if _WORKBENCH_DISK_CACHE_PATH is not _AUTO_DISK_CACHE:
+        return Path(_WORKBENCH_DISK_CACHE_PATH)
+    if 'pytest' in sys.modules:
+        return None
+    cache_dir = getattr(getattr(data_fetcher, 'cache_manager', None), 'cache_dir', None)
+    if cache_dir:
+        return Path(cache_dir) / 'today_workbench.json'
+    from runtime_paths import application_data_dir
+    return application_data_dir() / 'cache' / 'today_workbench.json'
+
+
+def _can_persist_workbench(result):
+    """仅成功构建（无 errors、非 degraded、非 deep_precheck.pending）的结果允许落盘。"""
+    if not isinstance(result, Mapping) or not result:
+        return False
+    if result.get('errors'):
+        return False
+    if result.get('status') == 'degraded':
+        return False
+    deep = result.get('deep_precheck')
+    if isinstance(deep, Mapping) and deep.get('pending'):
+        return False
+    return True
+
+
+def _parse_saved_at(value):
+    if isinstance(value, (int, float)):
+        try:
+            return datetime.fromtimestamp(float(value), _SHANGHAI_TZ)
+        except (OSError, OverflowError, ValueError):
+            return None
+    if isinstance(value, str) and value.strip():
+        text = value.strip().replace('Z', '+00:00')
+        try:
+            return _coerce_shanghai_dt(datetime.fromisoformat(text))
+        except ValueError:
+            return None
+    return None
+
+
+def _save_workbench_disk_cache(session_key, result, now=None):
+    path = _workbench_disk_cache_path()
+    if path is None or not _can_persist_workbench(result):
+        return False
+    current = _coerce_shanghai_dt(now)
+    key_text = str(session_key or '')
+    trade_date = key_text.split(':', 1)[0] if ':' in key_text else current.date().isoformat()
+    payload = {
+        'saved_at': current.timestamp(),
+        'saved_at_text': current.strftime('%Y-%m-%d %H:%M:%S'),
+        'session_key': key_text,
+        'trade_date': trade_date,
+        'data': result,
+    }
+    tmp = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
+        tmp.replace(path)
+        return True
+    except Exception as exc:
+        logger.warning(f"今日作战台快照落盘失败: {exc}")
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except Exception:
+                pass
+        return False
+
+
+def _load_workbench_disk_cache():
+    path = _workbench_disk_cache_path()
+    if path is None or not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding='utf-8'))
+        if not isinstance(payload, Mapping):
+            return None
+        data = payload.get('data')
+        if not _can_persist_workbench(data):
+            return None
+        saved_dt = _parse_saved_at(payload.get('saved_at'))
+        if saved_dt is None:
+            return None
+        session_key = str(payload.get('session_key') or '')
+        trade_date = str(
+            payload.get('trade_date')
+            or (session_key.split(':', 1)[0] if ':' in session_key else saved_dt.date().isoformat())
+        )
+        as_of = str(
+            data.get('generated_at')
+            or payload.get('saved_at_text')
+            or saved_dt.strftime('%Y-%m-%d %H:%M:%S')
+        )
+        return {
+            'saved_at': saved_dt.timestamp(),
+            'saved_dt': saved_dt,
+            'as_of': as_of,
+            'session_key': session_key,
+            'trade_date': trade_date,
+            'data': data,
+        }
+    except Exception as exc:
+        logger.warning(f"读取今日作战台落盘快照失败: {exc}")
+        return None
+
+
+def _reconstruct_emotion_for_execution(workbench_data, *, mark_stale=False):
+    live_emotion = DASHBOARD_CACHE.peek('emotion')
+    if isinstance(live_emotion, Mapping) and live_emotion:
+        emo = dict(live_emotion)
+        if mark_stale:
+            emo['stale'] = True
+        return emo
+
+    prev_exec = workbench_data.get('execution')
+    prev_exec = prev_exec if isinstance(prev_exec, Mapping) else {}
+    prev_pos = prev_exec.get('position')
+    prev_pos = prev_pos if isinstance(prev_pos, Mapping) else {}
+    prev_gates = prev_exec.get('gates')
+    prev_gates = prev_gates if isinstance(prev_gates, Mapping) else {}
+    prev_emo_gate = prev_gates.get('emotion')
+    prev_emo_gate = prev_emo_gate if isinstance(prev_emo_gate, Mapping) else {}
+    prev_fresh = workbench_data.get('freshness')
+    if not isinstance(prev_fresh, Mapping) or not prev_fresh:
+        prev_fresh = prev_exec.get('freshness')
+    prev_fresh = prev_fresh if isinstance(prev_fresh, Mapping) else {}
+    prev_market = workbench_data.get('market')
+    prev_market = prev_market if isinstance(prev_market, Mapping) else {}
+
+    level = (
+        prev_emo_gate.get('level')
+        or prev_pos.get('level')
+        or prev_market.get('emotion_level')
+        or '未知'
+    )
+    action = prev_emo_gate.get('action') or prev_pos.get('source_action') or ''
+    can_open = (
+        prev_emo_gate['can_open']
+        if 'can_open' in prev_emo_gate
+        else bool(prev_pos.get('can_open', False))
+    )
+    emo = {
+        'score': prev_market.get('emotion_score', 0),
+        'level': level,
+        'confidence': prev_fresh.get('emotion_confidence', prev_market.get('emotion_confidence', 0.0)),
+        'as_of': prev_fresh.get('emotion_as_of') or workbench_data.get('generated_at') or '',
+        'cached': True,
+        'stale': True if mark_stale else bool(prev_fresh.get('emotion_stale')),
+        'degraded': bool(prev_fresh.get('emotion_degraded')),
+        'position': {
+            'level': level,
+            'action': action,
+            'can_open': bool(can_open),
+            'max_total_position': prev_pos.get('max_total_position', prev_market.get('max_total_position', 0.0)),
+            'max_single_position': prev_pos.get('max_single_position', prev_market.get('max_single_position', 0.0)),
+        },
+    }
+    data_date_src = str(prev_fresh.get('emotion_data_date_source') or '')
+    data_date_val = str(prev_fresh.get('emotion_data_date') or '')
+    if data_date_src == 'data_as_of' and data_date_val:
+        emo['data_as_of'] = data_date_val
+    elif data_date_val and not emo['as_of']:
+        emo['as_of'] = data_date_val
+    return emo
+
+
+def _reconstruct_market_state_for_execution(workbench_data):
+    live_state = DASHBOARD_CACHE.peek('market-state')
+    if isinstance(live_state, Mapping) and live_state:
+        return dict(live_state)
+
+    prev_exec = workbench_data.get('execution')
+    prev_exec = prev_exec if isinstance(prev_exec, Mapping) else {}
+    prev_gates = prev_exec.get('gates')
+    prev_gates = prev_gates if isinstance(prev_gates, Mapping) else {}
+    market_gate = prev_gates.get('market')
+    if market_gate is None or not isinstance(market_gate, Mapping):
+        return None
+    if not market_gate.get('known'):
+        return {
+            'error': str(market_gate.get('reason') or '指数状态未知'),
+            'can_trade': False,
+        }
+    return {
+        'can_trade': bool(market_gate.get('can_trade')),
+        'state': str(market_gate.get('state') or ''),
+        'state_type': str(market_gate.get('state_type') or ''),
+        'reason': str(market_gate.get('reason') or ''),
+        'suggestion': str(market_gate.get('suggestion') or ''),
+    }
+
+
+def _fast_trading_day_checker(prev_exec, now_dt):
+    """冷启动重算执行闸时绝不阻塞联网拉交易日历；优先复用内存日历或快照已确认的当日结论。"""
+    if _workbench_service._default_trading_day_checker is not _ORIG_WS_TRADING_DAY_CHECKER:
+        return None
+    if _workbench_service._TRADING_CALENDAR_DATES is not None:
+        return None
+    prev_checked = str((prev_exec or {}).get('checked_at') or '')[:10]
+    prev_is_trading = (prev_exec or {}).get('is_trading_day')
+    target_date = now_dt.date()
+    if prev_checked == target_date.isoformat() and isinstance(prev_is_trading, bool):
+        return lambda day: prev_is_trading if day == target_date else (False if day.weekday() >= 5 else None)
+    return lambda day: False if day.weekday() >= 5 else None
+
+
+def _refresh_workbench_execution(workbench_data, *, now=None, mark_stale=False):
+    """返回深拷贝并按当前时刻重新计算统一执行闸，绝不返回过期的执行状态。"""
+    if not isinstance(workbench_data, Mapping):
+        return workbench_data
+    out = deepcopy(dict(workbench_data))
+    if 'execution' not in out:
+        return out
+
+    now_dt = _coerce_shanghai_dt(now)
+    prev_exec = out.get('execution') if isinstance(out.get('execution'), Mapping) else {}
+    emotion_input = _reconstruct_emotion_for_execution(out, mark_stale=mark_stale)
+    market_state_input = _reconstruct_market_state_for_execution(out)
+    checker = _fast_trading_day_checker(prev_exec, now_dt)
+
+    new_exec = build_execution_context(
+        emotion_input,
+        now=now_dt,
+        trading_day_checker=checker,
+        market_state=market_state_input,
+    )
+    out['execution'] = new_exec
+
+    if isinstance(out.get('market'), dict):
+        out['market']['can_open'] = new_exec['position']['can_open']
+        out['market']['max_total_position'] = new_exec['position']['max_total_position']
+        out['market']['max_single_position'] = new_exec['position']['max_single_position']
+        out['market']['action'] = new_exec['action']
+
+    if isinstance(out.get('freshness'), dict):
+        out['freshness'].update(new_exec['freshness'])
+
+    new_gate_blockers = [
+        b for b in new_exec['blockers']
+        if b not in _SESSION_BLOCKERS and b != '情绪数据陈旧'
+    ]
+    if new_gate_blockers:
+        out['blockers'] = list(dict.fromkeys([*(out.get('blockers') or []), *new_gate_blockers]))
+
+    # 盘中模式：买不进的涨停股（一字/秒板/封死）绝不进优先关注；若当前实时全局闸关闭同样降入观察池
+    if isinstance(out.get('primary'), list) and out['primary']:
+        kept_primary = []
+        demoted_watch = []
+        for item in out['primary']:
+            if not isinstance(item, dict):
+                continue
+            extra_blockers = []
+            if new_exec['mode'] == 'live' and item.get('buyable') is False:
+                extra_blockers.append(f"盘中{item.get('buyable_reason') or '买不进'}")
+            if new_gate_blockers:
+                extra_blockers.extend(new_gate_blockers)
+            if extra_blockers:
+                blockers = list(dict.fromkeys([*extra_blockers, *(item.get('blockers') or [])]))
+                demoted_watch.append({**item, 'tier': 'watch', 'blockers': blockers})
+            else:
+                kept_primary.append(item)
+        if demoted_watch:
+            for idx, item in enumerate(kept_primary, start=1):
+                item['rank'] = idx
+            existing_watch = out.get('watch') if isinstance(out.get('watch'), list) else []
+            merged_watch = [*demoted_watch, *existing_watch][: _workbench_service.WATCH_LIMIT]
+            for idx, item in enumerate(merged_watch, start=1):
+                if isinstance(item, dict):
+                    item['rank'] = idx
+            out['primary'] = kept_primary
+            out['watch'] = merged_watch
+
+    deep = out.get('deep_precheck') if isinstance(out.get('deep_precheck'), Mapping) else {}
+    has_deep_issue = bool(deep.get('pending')) or int(deep.get('errors') or 0) > 0
+    has_errors = bool(out.get('errors'))
+    global_blockers = list(out.get('blockers') or [])
+    out['executable'] = bool(
+        not mark_stale
+        and not has_errors
+        and not has_deep_issue
+        and out.get('status') != 'degraded'
+        and new_exec['can_execute']
+        and not global_blockers
+    )
+
+    if isinstance(out.get('warnings'), list):
+        preserved = [w for w in out['warnings'] if w not in _SESSION_BLOCKERS and w != '情绪数据陈旧']
+        out['warnings'] = list(dict.fromkeys([*new_exec['blockers'], *preserved]))
+
+    return out
+
+
+def _is_adjacent_prev_phase(saved_phase, current_phase):
+    if saved_phase not in _WORKBENCH_PHASES or current_phase not in _WORKBENCH_PHASES:
+        return False
+    return _WORKBENCH_PHASES.index(current_phase) - _WORKBENCH_PHASES.index(saved_phase) == 1
+
+
+def _try_restore_final_workbench_from_disk(cache_key, now=None):
+    """非盘中变化时段（收盘后、午休、周末等）若落盘快照同阶段或已是收盘最终态，直接恢复进内存并返回。"""
+    snap = _load_workbench_disk_cache()
+    if snap is None:
+        return None
+    now_dt = _coerce_shanghai_dt(now)
+    current_phase = cache_key.split(':', 1)[1] if ':' in str(cache_key) else ''
+    if current_phase.startswith('live_'):
+        return None
+
+    saved_key = snap['session_key']
+    saved_phase = saved_key.split(':', 1)[1] if ':' in saved_key else ''
+    saved_dt = snap['saved_dt']
+    if (now_dt - saved_dt).total_seconds() < -60:
+        return None
+
+    same_session = saved_key == cache_key
+    final_closed = (
+        saved_phase in ('review_closed', 'review_lunch')
+        and snapshot_is_final(saved_dt, now_dt)
+    )
+    if not (same_session or final_closed):
+        return None
+
+    restored = _refresh_workbench_execution(snap['data'], now=now_dt, mark_stale=False)
+    _set_today_workbench_cache(cache_key, restored)
+    return restored, snap['as_of']
+
+
+def _try_serve_stale_workbench_from_disk(cache_key, now=None):
+    """盘中冷启动或跨阶段过渡：若是今天近期（30 分钟内）或上一紧邻阶段的快照，先返回旧快照并重算执行闸。"""
+    snap = _load_workbench_disk_cache()
+    if snap is None:
+        return None
+    now_dt = _coerce_shanghai_dt(now)
+    key_text = str(cache_key or '')
+    today_iso = key_text.split(':', 1)[0] if ':' in key_text else now_dt.date().isoformat()
+    current_phase = key_text.split(':', 1)[1] if ':' in key_text else ''
+
+    if snap['trade_date'] != today_iso:
+        return None
+
+    age_seconds = (now_dt - snap['saved_dt']).total_seconds()
+    if age_seconds < -60:
+        return None
+
+    saved_key = snap['session_key']
+    saved_phase = saved_key.split(':', 1)[1] if ':' in saved_key else ''
+    within_stale_window = age_seconds < _TODAY_WORKBENCH_DISK_STALE_MAX
+    from_prev_phase = _is_adjacent_prev_phase(saved_phase, current_phase)
+    if not (within_stale_window or from_prev_phase):
+        return None
+
+    # 盘中同阶段且仍在 _TODAY_WORKBENCH_CACHE_TTL 内的重启快照不标 stale，超过 TTL 或跨阶段标 stale
+    is_stale = (saved_key != key_text) or (age_seconds >= _TODAY_WORKBENCH_CACHE_TTL)
+    stale_copy = _refresh_workbench_execution(snap['data'], now=now_dt, mark_stale=is_stale)
+    return stale_copy, snap['as_of'], is_stale
+
+
+def _trigger_workbench_background_refresh(expected_key=None):
+    """单飞后台刷新：同一时刻最多跑一个后台构建线程，完成后自动写入内存与磁盘。"""
+    global _WORKBENCH_BG_REFRESHING, _WORKBENCH_BG_THREAD
+    with _WORKBENCH_BG_REFRESH_LOCK:
+        if _WORKBENCH_BG_REFRESHING:
+            return False
+        if expected_key and _TODAY_WORKBENCH.is_building(expected_key):
+            return False
+        _WORKBENCH_BG_REFRESHING = True
+
+        def _run():
+            global _WORKBENCH_BG_REFRESHING
+            try:
+                _get_or_build_today_workbench(refresh=False)
+            except Exception as exc:
+                logger.warning(f"今日作战台后台刷新失败: {exc}")
+            finally:
+                with _WORKBENCH_BG_REFRESH_LOCK:
+                    _WORKBENCH_BG_REFRESHING = False
+
+        thread = Thread(target=_run, daemon=True, name='workbench-bg-refresh')
+        _WORKBENCH_BG_THREAD = thread
+        thread.start()
+        return True
+
+
+def _wait_workbench_background_refresh(timeout=5.0):
+    thread = _WORKBENCH_BG_THREAD
+    if thread is not None and thread.is_alive():
+        thread.join(timeout=timeout)
+
+
+def _reset_today_workbench_for_tests():
+    global _WORKBENCH_DISK_CACHE_PATH, _WORKBENCH_BG_REFRESHING, _WORKBENCH_BG_THREAD
+    _wait_workbench_background_refresh(timeout=2.0)
+    _WORKBENCH_DISK_CACHE_PATH = _AUTO_DISK_CACHE
+    with _WORKBENCH_BG_REFRESH_LOCK:
+        _WORKBENCH_BG_REFRESHING = False
+        _WORKBENCH_BG_THREAD = None
+    if not any(_TODAY_WORKBENCH.is_building(k) for k in list(_TODAY_WORKBENCH._flights.keys())):
+        _TODAY_WORKBENCH.clear()
 
 
 def _pending_risk_precheck(result, warning='个股风险预检正在运行，本次候选暂列观察'):
@@ -273,6 +716,14 @@ def _get_or_build_today_workbench(refresh=False):
     """同一交易阶段内只构建一次；构建期间跨越交易阶段（如 11:30 午休）则丢弃结果按新阶段重建。"""
     cache_key = _today_workbench_session_key()
 
+    if not refresh:
+        cached = _get_today_workbench_cache(cache_key)
+        if cached is not None:
+            return _refresh_workbench_execution(cached, mark_stale=False), True
+        final_hit = _try_restore_final_workbench_from_disk(cache_key)
+        if final_hit is not None:
+            return final_hit[0], True
+
     def build():
         result = _build_today_workbench_result(refresh=refresh)
         return result, _today_workbench_session_key()
@@ -280,18 +731,63 @@ def _get_or_build_today_workbench(refresh=False):
     for phase_retry in range(_TODAY_WORKBENCH_PHASE_RETRY_LIMIT + 1):
         (result, completed_key), cache_hit = _TODAY_WORKBENCH.get_or_build(cache_key, build, refresh=refresh)
         if cache_hit or completed_key == cache_key:
-            return result, cache_hit
+            if not cache_hit:
+                _save_workbench_disk_cache(completed_key, result)
+            return _refresh_workbench_execution(result, mark_stale=False), cache_hit
         logger.info("今日作战台构建跨交易阶段，丢弃旧结果并重建: %s -> %s", cache_key, completed_key)
         cache_key = completed_key
     raise RuntimeError('今日作战台交易阶段持续变化，请稍后重试')
+
+
+def _resolve_today_workbench(refresh=False):
+    """路由层获取今日作战台：冷启动支持落盘快照秒开与盘中后台单飞刷新，返回 (data, meta)。"""
+    if not refresh:
+        now_dt = _workbench_now()
+        cache_key = _today_workbench_session_key()
+
+        cached = _get_today_workbench_cache(cache_key)
+        if cached is not None:
+            fresh = _refresh_workbench_execution(cached, now=now_dt, mark_stale=False)
+            return fresh, {
+                'cached': True,
+                'stale': False,
+                'as_of': str(fresh.get('generated_at') or '') if isinstance(fresh, Mapping) else '',
+            }
+
+        final_hit = _try_restore_final_workbench_from_disk(cache_key, now=now_dt)
+        if final_hit is not None:
+            restored, as_of = final_hit
+            return restored, {
+                'cached': True,
+                'stale': False,
+                'as_of': as_of,
+            }
+
+        stale_hit = _try_serve_stale_workbench_from_disk(cache_key, now=now_dt)
+        if stale_hit is not None:
+            stale_copy, as_of, is_stale = stale_hit
+            _trigger_workbench_background_refresh(cache_key)
+            return stale_copy, {
+                'cached': True,
+                'stale': is_stale,
+                'as_of': as_of,
+            }
+
+    result, cache_hit = _get_or_build_today_workbench(refresh=refresh)
+    as_of = str(result.get('generated_at') or '') if isinstance(result, Mapping) else ''
+    return result, {
+        'cached': cache_hit,
+        'stale': False,
+        'as_of': as_of,
+    }
 
 
 @market_bp.route('/api/today-workbench')
 def today_workbench():
     """聚合情绪闸与题材梯队，生成低成本、可解释的今日候选预检。"""
     refresh = request.args.get('refresh') == '1'
-    result, cache_hit = _get_or_build_today_workbench(refresh=refresh)
-    return ok(result, meta={'cached': cache_hit})
+    result, meta = _resolve_today_workbench(refresh=refresh)
+    return ok(result, meta=meta)
 
 
 @market_bp.route('/api/stock/<code>')

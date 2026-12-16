@@ -45,7 +45,9 @@ import pandas as pd
 
 from logger_config import get_logger
 from market_clock import TZ as _MARKET_TZ
+from market_clock import now as _market_now
 from market_clock import snapshot_is_final
+from market_clock import timestamp as _market_timestamp
 
 logger = get_logger(__name__)
 
@@ -178,7 +180,7 @@ class MarketEmotionFilter:
     # ------------------------------------------------------------------
     @staticmethod
     def _today_str() -> str:
-        return datetime.now().strftime("%Y%m%d")
+        return _market_now().strftime("%Y%m%d")
 
     def _data_as_of(self) -> str:
         """Best available market-data timestamp, separate from calculation time."""
@@ -863,7 +865,7 @@ class MarketEmotionFilter:
                 "score": total,
                 "level": level,
                 "confidence": 0.0,
-                "as_of": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "as_of": _market_timestamp(),
                 "data_as_of": self._data_as_of(),
                 "cached": False,
                 "degraded": True,
@@ -881,7 +883,7 @@ class MarketEmotionFilter:
             "score": total,
             "level": level,
             "confidence": confidence,
-            "as_of": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "as_of": _market_timestamp(),
             "data_as_of": self._data_as_of(),
             "cached": False,
             "dimensions": dimensions,

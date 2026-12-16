@@ -10,6 +10,7 @@ import pytest
 import data_fetcher as data_fetcher_module
 import market_routes as routes
 import market_sentiment
+from market_clock import compact_date
 from data_fetcher import DataFetcher
 from data_source_client import SourceResult
 from market_sentiment import MarketSentimentAnalyzer
@@ -224,7 +225,7 @@ def test_closed_day_empty_pool_uses_previous_snapshot_and_hotzt_is_ok(tmp_path, 
     assert str(fetcher.limit_up_pool_meta["as_of"]).startswith("2026-12-11")
     assert "2026-12-11" in fetcher.limit_up_pool_meta["notice"]
     # 降级结果不能写成「今天」的快照。测试预先放了一份空的 20261213，今天若正好是这天，文件仍应是空行。
-    today = datetime.now().strftime("%Y%m%d")
+    today = compact_date()
     today_path = cache_dir / f"zt_pool_{today}.json"
     if today_path.exists():
         assert json.loads(today_path.read_text(encoding="utf-8")).get("rows") == []

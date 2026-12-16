@@ -19,6 +19,9 @@ import time
 from pathlib import Path
 from cache_manager import CacheManager
 from data_source_client import DataSourceClient, looks_like_disconnect
+from market_clock import TZ as _MARKET_TZ
+from market_clock import now as _market_now
+from market_clock import timestamp as _market_timestamp
 from runtime_paths import application_data_dir
 
 _AKSHARE_HISTORY_LOCK = threading.Lock()
@@ -382,8 +385,9 @@ class DataFetcher:
         
         try:
             # 计算日期范围
-            end_date = datetime.now().strftime('%Y%m%d')
-            start_date = (datetime.now() - timedelta(days=days+20)).strftime('%Y%m%d')
+            end_dt = _market_now()
+            end_date = end_dt.strftime('%Y%m%d')
+            start_date = (end_dt - timedelta(days=days+20)).strftime('%Y%m%d')
             
             # 获取上证指数历史数据
             df = ak.stock_zh_index_daily(symbol="sh000001")
@@ -475,6 +479,7 @@ class DataFetcher:
         if not force_refresh:
             cached = self._get_cache(cache_key)
             if cached:
+                self._remember_limit_up_meta_if_missing()
                 return cached
 
         with self._pool_lock:
@@ -482,14 +487,27 @@ class DataFetcher:
             if not force_refresh:
                 cached = self._get_cache(cache_key)
                 if cached:
+                    self._remember_limit_up_meta_if_missing()
                     return cached
             if time.time() < self._fail_until.get(cache_key, 0.0):
                 return self._limit_up_pool_fallback(cache_key, "冷却期内")
             return self._fetch_limit_up_pool(cache_key)
 
+    def _remember_limit_up_meta_if_missing(self) -> None:
+        """缓存命中时如果还没有 as_of，不要让情绪闸退回去读上一份快照文件。"""
+        if str((self.limit_up_pool_meta or {}).get("as_of") or "").strip():
+            return
+        self.limit_up_pool_meta = {
+            "as_of": _market_timestamp(),
+            "stale": False,
+            "source": "cache",
+            "market_status": "live",
+            "notice": "",
+        }
+
     def _fetch_limit_up_pool(self, cache_key: str) -> List[Dict]:
         try:
-            today_date = datetime.now().strftime('%Y%m%d')
+            today_date = _market_now().strftime('%Y%m%d')
             logger.info(f"Fetching limit-up pool for {today_date}...")
             df = ak.stock_zt_pool_em(date=today_date)
             logger.info(f"Fetched {0 if df is None else len(df)} raw limit-up rows")
@@ -500,7 +518,7 @@ class DataFetcher:
                 self._write_zt_snapshot(result)
                 self._fail_until.pop(cache_key, None)
                 self.limit_up_pool_meta = {
-                    'as_of': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    'as_of': _market_timestamp(),
                     'stale': False, 'source': 'live', 'market_status': 'live', 'notice': '',
                 }
                 return result
@@ -599,9 +617,9 @@ class DataFetcher:
     def _market_closed_today(self) -> bool:
         try:
             from market_clock import _default_trading_day
-            return not _default_trading_day(datetime.now().date())
+            return not _default_trading_day(_market_now().date())
         except Exception:
-            return datetime.now().weekday() >= 5
+            return _market_now().weekday() >= 5
 
     def _limit_up_notice(self, rows: List[Dict], as_of: str) -> str:
         day = (as_of or '')[:10]
@@ -652,7 +670,7 @@ class DataFetcher:
         if stale:
             data, age = stale
             if data:
-                as_of = datetime.fromtimestamp(time.time() - age).strftime('%Y-%m-%d %H:%M:%S')
+                as_of = _market_timestamp(datetime.fromtimestamp(time.time() - age, _MARKET_TZ))
                 return self._finish_limit_up_fallback(cache_key, list(data), as_of, 'cache', reason)
         snap = self._latest_nonempty_snapshot()
         if snap and snap.get('rows'):
@@ -666,10 +684,10 @@ class DataFetcher:
         """把当日涨停池落盘为 cache/zt_pool_YYYYMMDD.json，只保留最近 10 份。"""
         try:
             snap_dir = Path(self.cache_manager.cache_dir)
-            today = datetime.now().strftime('%Y%m%d')
+            today = _market_now().strftime('%Y%m%d')
             payload = {
                 'date': today,
-                'as_of': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'as_of': _market_timestamp(),
                 'rows': rows,
             }
             (snap_dir / f"zt_pool_{today}.json").write_text(
@@ -701,7 +719,7 @@ class DataFetcher:
     def get_prev_zt_snapshot(self) -> Optional[Dict]:
         """最近一份【今天以前】的涨停池快照（跨日弱转强/一致加速对比用）。"""
         try:
-            today = datetime.now().strftime('%Y%m%d')
+            today = _market_now().strftime('%Y%m%d')
             files = sorted(Path(self.cache_manager.cache_dir).glob('zt_pool_*.json'))
             prev = [f for f in files if f.stem.rsplit('_', 1)[-1] < today]
             if not prev:
@@ -978,7 +996,7 @@ class DataFetcher:
         if stale:
             data, age = stale
             if data:
-                as_of = datetime.fromtimestamp(time.time() - age).strftime('%Y-%m-%d %H:%M:%S')
+                as_of = _market_timestamp(datetime.fromtimestamp(time.time() - age, _MARKET_TZ))
                 self.sector_money_flow_meta = {
                     'stale': True, 'cached': True, 'source': 'cache',
                     'as_of': as_of, 'age_sec': int(age),
@@ -1172,7 +1190,7 @@ class DataFetcher:
 
         # 只取覆盖 days 个交易日所需的日期区间，避免下载该股上市以来的全部历史。
         # 交易日≈日历日×0.69，留足缓冲：日历天数 = days×2 + 40。
-        end_dt = datetime.now()
+        end_dt = _market_now()
         start_dt = end_dt - timedelta(days=days * 2 + 40)
         start_date = start_dt.strftime("%Y%m%d")
         end_date = end_dt.strftime("%Y%m%d")

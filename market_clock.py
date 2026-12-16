@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
-from typing import Callable, Optional
+from typing import Callable, List, Optional
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Asia/Shanghai")
@@ -87,4 +87,41 @@ def snapshot_is_final(fetched_at: Optional[datetime], now: Optional[datetime] = 
     return boundary is not None and _local(fetched_at) >= boundary
 
 
-__all__ = ["LIVE_WINDOWS", "TZ", "is_live", "last_close", "snapshot_is_final"]
+def now() -> datetime:
+    """当前北京时间。交易日、涨停池日期和页面上的数据时间都用它，不跟电脑本地时区。"""
+    return datetime.now(TZ)
+
+
+def recent_trading_days(count: int, *, include_today: bool = True, now: Optional[datetime] = None,
+                        trading_day: Optional[TradingDayFn] = None) -> List[date]:
+    """最近 count 个交易日（北京时间，新的在前）。跳过周末和已加载日历里的节假日。"""
+    check = trading_day or _default_trading_day
+    day = _local(now).date()
+    if not include_today:
+        day -= timedelta(days=1)
+    days: List[date] = []
+    for _ in range(max(0, count) * 3 + 30):  # 长假也够用
+        if len(days) >= count:
+            break
+        if check(day):
+            days.append(day)
+        day -= timedelta(days=1)
+    return days
+
+
+def timestamp(moment: Optional[datetime] = None) -> str:
+    """北京时间，格式 YYYY-MM-DD HH:MM:SS。"""
+    current = now() if moment is None else _local(moment)
+    return current.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def compact_date(moment: Optional[datetime] = None) -> str:
+    """北京时间的日期 YYYYMMDD，给涨停池这类按交易日查询的接口用。"""
+    current = now() if moment is None else _local(moment)
+    return current.strftime("%Y%m%d")
+
+
+__all__ = [
+    "LIVE_WINDOWS", "TZ", "compact_date", "is_live", "last_close", "now",
+    "snapshot_is_final", "timestamp",
+]

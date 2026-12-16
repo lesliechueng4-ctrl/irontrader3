@@ -33,6 +33,9 @@ from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
+
+from market_clock import TZ as _MARKET_TZ
+from market_clock import now as _market_now
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -1517,11 +1520,12 @@ def read_stock_pool_cache(
     for path in stock_pool_cache_files(source, pool_name):
         if not path.exists():
             continue
-        modified_at = datetime.fromtimestamp(path.stat().st_mtime)
+        current = current_local_datetime()
+        modified_at = _wall_time(path.stat().st_mtime, current)
         age_seconds = time.time() - modified_at.timestamp()
         if age_seconds > max_age_days * 86400:
             continue
-        if require_today and modified_at.date() != current_local_datetime().date():
+        if require_today and modified_at.date() != current.date():
             continue
         df = pd.read_csv(path, dtype={"code": str, "name": str})
         if "code" not in df.columns:
@@ -1615,7 +1619,7 @@ def stock_pool_from_sina_quote(pool_name: str) -> list[StockInfo]:
 
     session = get_http_session()
     headers = {"Referer": "http://finance.sina.com.cn"}
-    as_of = datetime.today()
+    as_of = current_local_datetime().replace(tzinfo=None)
     stocks: list[StockInfo] = []
     for batch in sina_symbol_batches():
         url = "http://hq.sinajs.cn/list=" + ",".join(batch)
@@ -1881,7 +1885,7 @@ def fetch_daily_yahoo(code: str, cfg: ScanConfig) -> pd.DataFrame | None:
 
         rows.append(
             {
-                "date": datetime.fromtimestamp(timestamp).date(),
+                "date": datetime.fromtimestamp(timestamp, _MARKET_TZ).date(),
                 "open": open_price,
                 "close": close,
                 "high": high,
@@ -1927,8 +1931,16 @@ def _minute_of_day(value: datetime) -> int:
 
 
 def current_local_datetime() -> datetime:
-    """Single clock hook used by cache freshness checks and deterministic tests."""
-    return datetime.now()
+    """北京时间。缓存是否落在交易时段、以及“是不是今天”，都跟 A 股，不跟电脑时区。"""
+    return _market_now()
+
+
+def _wall_time(timestamp: float, reference: datetime | None = None) -> datetime:
+    """把时间戳转成和 reference 同一个时区。测试传入的 naive 时钟仍按本地解释。"""
+    tz = reference.tzinfo if reference is not None else _MARKET_TZ
+    if tz is None:
+        return datetime.fromtimestamp(timestamp)
+    return datetime.fromtimestamp(timestamp, tz)
 
 
 def is_a_share_intraday(value: datetime) -> bool:
@@ -1971,7 +1983,7 @@ def wash_cache_payload_is_fresh(
     for raw_saved_at in saved_candidates:
         try:
             saved_at = float(raw_saved_at)
-            saved = datetime.fromtimestamp(saved_at)
+            saved = _wall_time(saved_at, current)
         except (TypeError, ValueError, OSError):
             continue
 
@@ -2552,7 +2564,7 @@ def prepare_scan_cache(stocks: list[StockInfo], cfg: ScanConfig) -> dict[str, ob
             if completed_bars_only and quote["date"] == current.date():
                 previous_trade_date = previous_by_date.get(quote["date"])
                 saved_at = float(cached.attrs.get("cache_saved_at") or 0)
-                saved = datetime.fromtimestamp(saved_at) if saved_at else None
+                saved = _wall_time(saved_at, current) if saved_at else None
                 prior_bar_was_provisional = bool(
                     saved
                     and saved.date() == last_date
@@ -2743,7 +2755,8 @@ def fetch_daily(code: str, cfg: ScanConfig) -> pd.DataFrame:
 
 def parse_as_of_date(cfg: ScanConfig) -> datetime:
     if not cfg.as_of_date:
-        return datetime.today()
+        # 无指定日期时按北京时间的今天。返回不带时区的钟面，避免和历史 K 线的 naive 日期比较。
+        return current_local_datetime().replace(tzinfo=None)
     return datetime.strptime(cfg.as_of_date, "%Y-%m-%d")
 
 

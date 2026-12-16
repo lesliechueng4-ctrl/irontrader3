@@ -34,3 +34,21 @@ def test_requests_bypasses_proxy_for_domestic_hosts(monkeypatch):
     assert requests.utils.get_environ_proxies("https://query.sse.com.cn/x") == {}
     # 境外网站照旧走代理
     assert requests.utils.get_environ_proxies("https://example.org/")
+
+
+def test_importing_stock_screener_keeps_proxy_settings(monkeypatch):
+    """导入选股器不能清空进程的代理设置（以前会删光代理变量、把 urllib 的代理查询换成空函数）。"""
+    import importlib
+    import sys
+    import urllib.request
+
+    original_getproxies = urllib.request.getproxies
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:7890")
+    sys.modules.pop("stock_screener_2", None)
+    importlib.import_module("stock_screener_2")
+
+    import os
+
+    assert os.environ.get("HTTPS_PROXY") == "http://127.0.0.1:7890"
+    assert urllib.request.getproxies is original_getproxies
+    assert "eastmoney.com" in os.environ.get("NO_PROXY", "")

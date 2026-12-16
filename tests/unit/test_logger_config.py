@@ -8,22 +8,22 @@ import logger_config
 
 
 class LoggerConfigTest(unittest.TestCase):
-    def test_loggers_share_single_rotating_file_handler(self):
+    def test_loggers_share_single_file_handler(self):
         first = logger_config.setup_logger(f"test.logger.{uuid4().hex}")
         second = logger_config.setup_logger(f"test.logger.{uuid4().hex}")
 
-        first_file = next(
-            handler for handler in first.handlers
-            if isinstance(handler, RotatingFileHandler)
-        )
-        second_file = next(
-            handler for handler in second.handlers
-            if isinstance(handler, RotatingFileHandler)
-        )
+        self.assertEqual(first.handlers, second.handlers)
+        self.assertEqual(len(first.handlers), 2)
 
-        self.assertIs(first_file, second_file)
-        self.assertGreater(first_file.maxBytes, 0)
-        self.assertGreater(first_file.backupCount, 0)
+    def test_pytest_does_not_write_production_log_file(self):
+        # 测试里的假数据不能混进 logs/irontrader.log
+        logger = logger_config.setup_logger(f"test.logger.{uuid4().hex}")
+        self.assertFalse(any(isinstance(h, RotatingFileHandler) for h in logger.handlers))
+        self.assertTrue(any(isinstance(h, logging.NullHandler) for h in logger.handlers))
+
+    def test_rotating_limits_are_positive(self):
+        self.assertGreater(logger_config.LOG_MAX_BYTES, 0)
+        self.assertGreater(logger_config.LOG_BACKUP_COUNT, 0)
 
     def test_repeated_message_filter_rate_limits_exact_duplicates(self):
         message_filter = logger_config._RepeatedMessageFilter(window_sec=60)

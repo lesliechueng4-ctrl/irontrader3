@@ -16,6 +16,8 @@
 from typing import List, Dict, Optional
 from data_fetcher import DataFetcher
 from datetime import datetime, timedelta
+from market_clock import now as _market_now
+from market_clock import timestamp as _market_timestamp
 from pathlib import Path
 import pandas as pd
 import pickle
@@ -75,7 +77,7 @@ class CounterTrendHeroScanner:
 
                 closes = df['close'].astype(float)
                 last_date = pd.to_datetime(df['date'].iloc[-1]).date() if 'date' in df.columns else None
-                last_is_today = last_date == datetime.now().date()
+                last_is_today = last_date == _market_now().date()
                 end_pos = len(closes) - 2 if last_is_today and len(closes) >= 2 else len(closes) - 1
 
                 # 不含今日：有当日K线时用倒数第2根作为"昨收"，否则用最新历史K线
@@ -371,7 +373,7 @@ class CounterTrendHeroScanner:
                 'index_change': {'sh': sh_change, 'sz': sz_change},
                 'heroes': [],
                 'count': 0,
-                'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'timestamp': _market_timestamp(),
             }
 
         # Step 4: 精细评分
@@ -499,7 +501,7 @@ class CounterTrendHeroScanner:
             },
             'heroes': heroes,
             'count': len(heroes),
-            'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'timestamp': _market_timestamp(),
         }
 
 

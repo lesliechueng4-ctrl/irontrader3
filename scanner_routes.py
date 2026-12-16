@@ -18,6 +18,7 @@ from flask import Blueprint, jsonify, request
 
 from api_response import fail, ok
 from logger_config import get_logger
+from market_clock import now as _market_now
 from runtime_paths import application_data_dir, application_resource_dir
 from task_manager import default_task_manager
 
@@ -772,7 +773,7 @@ def _run_legacy_limit_down_rebound(
         errors=0,
     )
 
-    today_str = datetime.now().strftime("%Y-%m-%d")
+    today_str = _market_now().strftime("%Y-%m-%d")
     all_results = []
     done = 0
     with ThreadPoolExecutor(max_workers=threads) as executor:

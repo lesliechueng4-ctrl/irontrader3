@@ -21,11 +21,12 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
 from logger_config import get_logger
+from market_clock import now as _market_now
+from market_clock import timestamp as _market_timestamp
 
 logger = get_logger(__name__)
 
@@ -236,7 +237,7 @@ class DragonLadder:
         if ak is None:
             return result
         try:
-            today = datetime.now().strftime("%Y%m%d")
+            today = _market_now().strftime("%Y%m%d")
             df = ak.stock_zt_pool_previous_em(date=today)
             if df is None or df.empty:
                 return result
@@ -268,7 +269,7 @@ class DragonLadder:
         同一天内反复调用只覆盖当天记录（盘中晋级率会波动，以最后一次为准），
         对比对象始终是【上一自然记录日】的收档值。
         """
-        today = datetime.now().strftime("%Y-%m-%d")
+        today = _market_now().strftime("%Y-%m-%d")
         path = self._cycle_history_path()
         hist: Dict[str, Dict] = {}
         try:
@@ -403,7 +404,7 @@ class DragonLadder:
         meta = getattr(self.fetcher, "limit_up_pool_meta", None) or {}
 
         result = {
-            "as_of": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "as_of": _market_timestamp(),
             "data_as_of": meta.get("as_of", ""),
             "data_stale": bool(meta.get("stale", False)),
             "notice": meta.get("notice") or "",

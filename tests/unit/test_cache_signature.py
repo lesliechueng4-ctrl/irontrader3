@@ -99,3 +99,57 @@ def test_cache_background_cleaner():
         cm.stop_background_cleaner()
         assert not thread.is_alive()
         assert cm._cleaner_thread is None
+
+
+def test_concurrent_writes_to_same_key_do_not_fail_or_leave_temp_files():
+    """多个线程同时写、读同一个键：不能报 WinError 5/32，也不能留下临时文件。"""
+    import threading
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        cm = CacheManager(cache_dir=tmpdir, cleanup_legacy=False)
+        cache_file = Path(tmpdir) / "shared_key.pkl"
+        errors = []
+
+        def writer(n):
+            try:
+                for i in range(20):
+                    cm._write_signed_cache(cache_file, {"data": (n, i), "timestamp": time.time()})
+            except Exception as exc:  # pragma: no cover - 失败时才走到
+                errors.append(exc)
+
+        def reader():
+            for _ in range(40):
+                cm._read_signed_cache(cache_file) if cache_file.exists() else None
+
+        threads = [threading.Thread(target=writer, args=(n,)) for n in range(6)]
+        threads += [threading.Thread(target=reader) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        assert errors == []
+        assert list(Path(tmpdir).glob("*.tmp.*")) == []
+        assert cm._read_signed_cache(cache_file)["data"][1] == 19
+
+
+def test_replace_retries_on_permission_error(monkeypatch):
+    import cache_manager
+
+    calls = {"n": 0}
+    real_replace = Path.replace
+
+    def flaky_replace(self, target):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise PermissionError(5, "拒绝访问")
+        return real_replace(self, target)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        src = Path(tmpdir) / "a.tmp"
+        dst = Path(tmpdir) / "a.pkl"
+        src.write_bytes(b"x")
+        monkeypatch.setattr(Path, "replace", flaky_replace)
+        cache_manager._replace_with_retry(src, dst, delay=0)
+        assert dst.read_bytes() == b"x"
+        assert calls["n"] == 3

@@ -1,6 +1,6 @@
 import { Alert, Button, Card, Empty, Skeleton, Tag, Tooltip } from 'antd';
 import { LineChartOutlined, ReloadOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
-import ReactECharts from 'echarts-for-react';
+import Chart from '../../components/Chart';
 import { useMemo } from 'react';
 import type {
   AnalyzeResult,
@@ -186,7 +186,7 @@ export function KlineCard({
       {loading ? (
         <Skeleton active paragraph={{ rows: 8 }} />
       ) : option ? (
-        <ReactECharts option={option} style={{ height: 380 }} notMerge />
+        <Chart option={option} style={{ height: 380 }} notMerge />
       ) : (
         <Empty description={error ? `K线获取失败：${error}` : '暂无K线数据'} />
       )}
@@ -285,7 +285,7 @@ export function LowbuyCard({ lowbuy, error }: { lowbuy?: LowbuyResult | null; er
       )}
       {dims.news && <NewsDimLine dim={dims.news} />}
       <div className="lowbuy-body">
-        <ReactECharts option={option} style={{ height: 220, width: '100%' }} notMerge />
+        <Chart option={option} style={{ height: 220, width: '100%' }} notMerge />
         <div className="dim-list">
           {DIMENSIONS.map((d) => {
             const s = Number(dims[d.key]?.score ?? 0);

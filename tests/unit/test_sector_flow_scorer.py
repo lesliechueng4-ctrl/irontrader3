@@ -44,6 +44,45 @@ class SectorFlowScorerTest(unittest.TestCase):
         self.assertEqual(result["score"], 50)
         self.assertEqual(result["status"], "未知")
 
+    def test_missing_flow_numbers_do_not_crash_when_sector_has_limit_ups(self):
+        class Fetcher(_FetcherWithoutSectorData):
+            def get_sector_money_flow_map(self):
+                return {
+                    "电力": {
+                        "net_inflow": None,
+                        "net_inflow_pct": None,
+                        "rank": None,
+                        "change_pct": None,
+                    },
+                    "银行": {
+                        "net_inflow": 20_000_000,
+                        "net_inflow_pct": 1.2,
+                        "rank": 3,
+                        "change_pct": 0.4,
+                    },
+                }
+
+            def get_limit_up_pool(self):
+                return [
+                    {"code": "600001", "sector": "半导体", "limit_count": 2, "seal_amount": None},
+                    {"code": "600002", "sector": "半导体", "limit_count": None, "seal_amount": 80_000_000},
+                ]
+
+        scorer = SectorFlowScorer(Fetcher())
+
+        unmatched = scorer.score_sector("600000", "半导体")
+        self.assertIsInstance(unmatched["score"], int)
+        self.assertEqual(unmatched["details"]["switching_direction"], "中性")
+        self.assertEqual(unmatched["details"]["sector_leader_status"], "分歧")
+
+        missing_rank = scorer.score_sector("600000", "电力")
+        self.assertIsInstance(missing_rank["score"], int)
+        self.assertEqual(missing_rank["details"]["switching_direction"], "中性")
+
+        rows = scorer.score_all_sectors()
+        self.assertEqual([row["sector"] for row in rows], ["银行", "电力"])
+        self.assertEqual(rows[1]["status"], "横盘")
+
     def test_stock_sector_uses_eastmoney_f127_fallback(self):
         class Response:
             @staticmethod
@@ -193,6 +232,21 @@ class SectorFlowScorerTest(unittest.TestCase):
 
         self.assertEqual(calls, [])
         self.assertTrue(all(table[code] == "未知" for code in codes))
+
+    def test_single_stock_sector_skips_redundant_akshare_when_source_client_present(self):
+        class SourceClient:
+            def is_circuit_open(self, source):
+                return False
+
+            def get(self, *args, **kwargs):
+                return type("Result", (), {"ok": True, "response": type("R", (), {"json": staticmethod(lambda: {"data": {}})})()})()
+
+        fetcher = _FetcherWithoutSectorData()
+        fetcher.source_client = SourceClient()
+        scorer = SectorFlowScorer(fetcher)
+
+        with patch("sector_flow_scorer.ak.stock_individual_info_em", side_effect=AssertionError("should not fall back to akshare")):
+            self.assertEqual(scorer._get_stock_sector("603259"), "未知")
 
 
 if __name__ == "__main__":

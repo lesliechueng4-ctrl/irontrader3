@@ -6,6 +6,7 @@ IronTrader Cache Manager
 
 import hashlib
 import hmac
+import itertools
 import os
 import pickle
 import re
@@ -22,6 +23,32 @@ logger = get_logger(__name__)
 
 # 旧版缓存文件名格式：{YYYYMMDD}_{key}.pkl
 _LEGACY_DATED_FILE_RE = re.compile(r'^(\d{8})_(.+)\.pkl$')
+
+_TEMP_SEQ = itertools.count()
+_PATH_LOCKS: Dict[str, threading.Lock] = {}
+_PATH_LOCKS_GUARD = threading.Lock()
+
+
+def _path_lock(path: Path) -> threading.Lock:
+    """同一个缓存文件的替换串行执行（进程内）。"""
+    key = str(path)
+    with _PATH_LOCKS_GUARD:
+        lock = _PATH_LOCKS.get(key)
+        if lock is None:
+            lock = _PATH_LOCKS[key] = threading.Lock()
+        return lock
+
+
+def _replace_with_retry(src: Path, dst: Path, attempts: int = 5, delay: float = 0.05) -> None:
+    """Windows 上目标文件正被别的线程读取时，replace 会报 WinError 5 / 32；稍等重试。"""
+    for attempt in range(attempts):
+        try:
+            src.replace(dst)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay * (attempt + 1))
 
 
 class CacheManager:
@@ -114,10 +141,17 @@ class CacheManager:
         """序列化并写入带 HMAC-SHA256 签名的缓存文件（原子写）"""
         payload = pickle.dumps(data, protocol=pickle.HIGHEST_PROTOCOL)
         sig = hmac.new(self._secret_key, payload, hashlib.sha256).digest()
-        temp_path = path.with_suffix(f".tmp.{os.getpid()}_{int(time.time()*1000)}")
-        with open(temp_path, 'wb') as f:
-            f.write(self.MAGIC + sig + payload)
-        temp_path.replace(path)
+        # 临时文件名带线程号和序号：同一毫秒内两个线程写同一个键时不会互相覆盖临时文件
+        temp_path = path.with_suffix(
+            f".tmp.{os.getpid()}_{threading.get_ident()}_{next(_TEMP_SEQ)}_{int(time.time()*1000)}"
+        )
+        try:
+            with open(temp_path, 'wb') as f:
+                f.write(self.MAGIC + sig + payload)
+            with _path_lock(path):
+                _replace_with_retry(temp_path, path)
+        finally:
+            temp_path.unlink(missing_ok=True)
 
     def _read_signed_cache(self, path: Path) -> Optional[Any]:
         """读取并强校验 HMAC-SHA256 签名，通过后才执行 pickle.loads，防止 RCE"""

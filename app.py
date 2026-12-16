@@ -16,6 +16,7 @@ from config import ChipQualityConfig, FlaskConfig
 from decision_maker_enhanced import DecisionMakerEnhanced
 from exceptions import register_error_handlers
 from hero_routes import hero_bp, init_hero_routes
+from http_compress import init_compression
 from intraday_routes import init_intraday_routes, intraday_bp
 from logger_config import cleanup_legacy_logs, get_logger
 from lowbuy_routes import _get_low_buy_engine, init_lowbuy_routes, lowbuy_bp
@@ -50,13 +51,9 @@ app.json.ensure_ascii = False
 # 静态资源长缓存（7天）
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 7 * 24 * 3600
 
-# 启用 gzip 压缩（如果已安装 flask-compress）
-try:
-    from flask_compress import Compress
-    Compress(app)
-    logger.info("Gzip compression enabled (flask-compress)")
-except ImportError:
-    logger.warning("flask-compress 未安装，未启用 gzip 压缩。安装: pip install flask-compress")
+# 启用内置 gzip 响应压缩（标准库实现，零第三方依赖，>=1KB 的 JSON/文本自动压缩）
+init_compression(app, min_size=1024, level=5)
+logger.info("Gzip compression enabled (built-in http_compress, min_size=1024)")
 
 # 注册全局异常处理器
 register_error_handlers(app)
@@ -198,12 +195,12 @@ def _start_dashboard_prewarm():
 
     def _loop():
         import time as _time
-        from datetime import datetime as _dt
+        from market_clock import now as _sh_now
         import market_routes as _mr
         _time.sleep(2)
         first = True
         while True:
-            now = _dt.now()
+            now = _sh_now()
             in_session = now.weekday() < 5 and (9 * 60 <= now.hour * 60 + now.minute <= 15 * 60 + 10)
             if first or in_session:
                 try:

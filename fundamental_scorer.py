@@ -448,9 +448,20 @@ class FundamentalScorer:
 
         score = 0
 
+        def _num(value, default=0.0):
+            if value is None:
+                return default
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                return default
+            if number != number:
+                return default
+            return number
+
         # === 1. 盈利能力 (40分) ===
         # 营收增速 (15分)
-        rev = earnings.get('revenue_growth', 0)
+        rev = _num(earnings.get('revenue_growth', 0))
         if rev > 30:
             score += 15
         elif rev > 10:
@@ -460,7 +471,7 @@ class FundamentalScorer:
         # 负增长不加分
 
         # 净利润增速 (15分)
-        profit = earnings.get('profit_growth', 0)
+        profit = _num(earnings.get('profit_growth', 0))
         if profit > 50:
             score += 15
         elif profit > 15:
@@ -470,7 +481,7 @@ class FundamentalScorer:
         # 负增长不加分
 
         # ROE (10分)
-        roe = earnings.get('roe', 0)
+        roe = _num(earnings.get('roe', 0))
         if roe > 15:
             score += 10
         elif roe > 8:
@@ -479,7 +490,7 @@ class FundamentalScorer:
             score += 3
 
         # === 2. 估值水平 (30分) ===
-        pe = valuation.get('pe_ttm', 0)
+        pe = _num(valuation.get('pe_ttm', 0))
         if pe > 0:
             if pe < 30:
                 score += 15
@@ -492,7 +503,7 @@ class FundamentalScorer:
             # 亏损
             score += 0
 
-        pb = valuation.get('pb', 0)
+        pb = _num(valuation.get('pb', 0))
         if pb > 0:
             if pb < 3:
                 score += 10
@@ -502,14 +513,14 @@ class FundamentalScorer:
                 score += 3
 
         # 目标价对比
-        if institution.get('target_price', 0) > 0:
+        if _num(institution.get('target_price', 0)) > 0:
             cvt = institution.get('current_vs_target', '无数据')
             if cvt == '低于目标':
                 score += 5
 
         # === 3. 机构评级 (15分) ===
-        rating_count = institution.get('rating_count', 0)
-        buy_count = institution.get('buy_count', 0)
+        rating_count = _num(institution.get('rating_count', 0))
+        buy_count = _num(institution.get('buy_count', 0))
         
         if rating_count > 0:
             buy_ratio = buy_count / rating_count
@@ -523,7 +534,7 @@ class FundamentalScorer:
             score += 5  # 无评级数据给基础分
 
         # === 4. 质量底线 (15分) ===
-        gross = earnings.get('gross_margin', 0)
+        gross = _num(earnings.get('gross_margin', 0))
         if gross > 30:
             score += 8
         elif gross > 15:
@@ -531,7 +542,7 @@ class FundamentalScorer:
         else:
             score += 2
 
-        net = earnings.get('net_margin', 0)
+        net = _num(earnings.get('net_margin', 0))
         if net > 15:
             score += 7
         elif net > 5:

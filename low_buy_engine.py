@@ -8,7 +8,6 @@ import os
 import pandas as pd
 import time
 import threading
-from datetime import datetime
 from typing import Dict, List, Optional
 from data_fetcher import DataFetcher
 from market_sentiment import MarketSentimentAnalyzer
@@ -17,6 +16,7 @@ from stock_fund_analyzer import StockFundAnalyzer
 from technical_scorer import TechnicalScorer
 from fundamental_scorer import FundamentalScorer
 from logger_config import get_logger
+from market_clock import timestamp as _market_timestamp
 from sina_spot_client import SinaSpotClient
 from news_weighting import lowbuy_news_dimension
 
@@ -206,7 +206,7 @@ class LowBuyEngine:
                 'error_code': 'REALTIME_DATA_ERROR',
                 'error': error_message,
                 'data_source_health': self.fetcher.get_data_source_health(),
-                'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'timestamp': _market_timestamp(),
             }
 
         # === 维度① 市场情绪 ===
@@ -363,7 +363,7 @@ class LowBuyEngine:
             'change_pct': realtime.get('change_pct'),
             'dimensions': dimensions,
             'data_source_health': self.fetcher.get_data_source_health(),
-            'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'timestamp': _market_timestamp(),
         }
 
     def batch_analyze(self, stock_list: List[str]) -> List[dict]:
@@ -409,7 +409,7 @@ class LowBuyEngine:
                     'veto_reason': str(e),
                     'dimensions': {},
                     'data_source_health': self.fetcher.get_data_source_health(),
-                    'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    'timestamp': _market_timestamp(),
                 })
 
         # 按得分排序
@@ -957,7 +957,11 @@ class LowBuyEngine:
             return True, '主力资金持续流出 + 多方撤退信号'
 
         # 规则3: 业绩暴雷（净利润同比下滑 > 50%）
-        profit_growth = fundamental.get('earnings', {}).get('profit_growth', 0)
+        raw_growth = fundamental.get('earnings', {}).get('profit_growth', 0)
+        try:
+            profit_growth = float(0 if raw_growth is None else raw_growth)
+        except (TypeError, ValueError):
+            profit_growth = 0.0
         if profit_growth < -50:
             return True, f'业绩暴雷: 净利润同比 {profit_growth:.1f}%'
 
